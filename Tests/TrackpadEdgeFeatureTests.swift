@@ -74,6 +74,9 @@ enum TrackpadEdgeFeatureTests {
                     TrackpadSectionAction(kind: .command, payload: $0)
                 } ?? TrackpadSectionAction(kind: .mute),
             ]
+            var rule = TrackpadAppRule()
+            rule.sections = settings.sections
+            settings.apps = ["app.one": rule, "app.two": TrackpadAppRule(isOff: true)]
             return settings
         }
         func current() -> TrackpadEdgeSettings { .decode(defaults.data(forKey: key)) }
@@ -94,17 +97,22 @@ enum TrackpadEdgeFeatureTests {
                      && shared.action(for: .topLeft).minutes == 9 && shared.leading == .keyboardLight,
                      "an exported file leaves the command out and keeps every other choice")
 
+        suite.expect(shared.apps["app.one"]?.sections == shared.sections && shared.apps["app.two"]?.isOff == true,
+                     "the same goes for the choices of one app")
+
         Backup.apply(settings: Backup.readSettings(at: file) ?? [:], in: defaults)
         suite.expect(current() == settings("say mine"), "restoring your own backup keeps your command")
 
         Backup.apply(settings: incoming(settings("say theirs")), in: defaults)
-        suite.expect(current().action(for: .bottomLeft).payload == "say mine",
+        suite.expect(current().action(for: .bottomLeft).payload == "say mine"
+                     && current().apps["app.one"]?.sections["bottomLeft"]?.payload == "say mine",
                      "a command in someone else's file never replaces yours")
 
         defaults.set(settings(nil).encoded(), forKey: key)
         Backup.apply(settings: incoming(settings("say theirs")), in: defaults)
         suite.expect(current().action(for: .bottomLeft) == TrackpadSectionAction(kind: .command)
                      && !current().action(for: .bottomLeft).isRunnable
+                     && current().apps["app.one"]?.sections["bottomLeft"] == TrackpadSectionAction(kind: .command)
                      && current().action(for: .topLeft).minutes == 9,
                      "a command in someone else's file is not installed, and its section waits for one")
 

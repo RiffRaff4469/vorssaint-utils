@@ -147,14 +147,17 @@ final class TrackpadContactReader {
             let y = record.loadUnaligned(fromByteOffset: 36, as: Float.self)
             let weight = record.loadUnaligned(fromByteOffset: 48, as: Float.self)
             let length = record.loadUnaligned(fromByteOffset: 60, as: Float.self)
+            let width = record.loadUnaligned(fromByteOffset: 64, as: Float.self)
             guard (0...7).contains(state), x.isFinite, y.isFinite, weight.isFinite, length.isFinite,
+                  width.isFinite,
                   (-0.2...1.2).contains(x), (-0.2...1.2).contains(y) else { return nil }
             // 0 and 7 are off the surface; 3 and 4 are landing and pressed.
             guard state != 0, state != 7 else { continue }
             result.append(TrackpadContact(id: record.loadUnaligned(fromByteOffset: 16, as: Int32.self),
                                           x: Double(x), y: Double(y),
                                           pressed: state == 3 || state == 4,
-                                          length: Double(length), weight: Double(weight)))
+                                          length: Double(length), width: Double(width),
+                                          weight: Double(weight)))
         }
         return result
     }

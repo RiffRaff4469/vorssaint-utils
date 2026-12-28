@@ -44,6 +44,9 @@ final class TrackpadEdgeService: ObservableObject {
     private let lock = NSLock()
     private var engines: [UInt: Engine] = [:]
     private var settings = TrackpadEdgeSettings()
+    /// The settings as the app in front has them. A hand takes them up as it
+    /// lands and keeps them until it leaves.
+    private var current = TrackpadEdgeSettings()
     private var scrollHold = TrackpadScrollHold()
     private var swallowingClick = false
     private var watched = false
@@ -57,6 +60,7 @@ final class TrackpadEdgeService: ObservableObject {
     private var pointerAnchor: CGPoint?
     private var watchdog: DispatchSourceTimer?
     private var watchers = 0
+    private var frontObserver: NSObjectProtocol?
     private let reader = TrackpadContactReader()
     private let ticker = TrackpadTicker()
 
@@ -87,6 +91,7 @@ final class TrackpadEdgeService: ObservableObject {
             settings = saved
             return true
         }
+        followFrontApp()
         if changed { rebuildEngines() }
         if !running {
             running = true
@@ -101,6 +106,8 @@ final class TrackpadEdgeService: ObservableObject {
     func suspend() {
         guard running else { return }
         running = false
+        if let frontObserver { NSWorkspace.shared.notificationCenter.removeObserver(frontObserver) }
+        frontObserver = nil
         reader.stop()
         removeTap()
         endSession()
@@ -115,6 +122,23 @@ final class TrackpadEdgeService: ObservableObject {
         padMissing = false
     }
 
+    private func followFrontApp() {
+        if frontObserver == nil {
+            frontObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) {
+                [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                self?.applySettings(for: app)
+            }
+        }
+        applySettings(for: NSWorkspace.shared.frontmostApplication)
+    }
+
+    private func applySettings(for app: NSRunningApplication?) {
+        let identifier = app?.bundleIdentifier
+        lock.withLock { current = settings.applied(to: identifier) }
+    }
+
     private func padsChanged() {
         rebuildEngines()
         padMissing = running && reader.pads.isEmpty
@@ -126,7 +150,7 @@ final class TrackpadEdgeService: ObservableObject {
         lock.withLock {
             engines = Dictionary(uniqueKeysWithValues: reader.pads.map { pad in
                 (pad.key, Engine(recognizer: TrackpadEdgeRecognizer(
-                    map: TrackpadEdgeMap(settings: settings, surface: pad.surface)), deviceID: pad.deviceID))
+                    map: TrackpadEdgeMap(settings: current, surface: pad.surface)), deviceID: pad.deviceID))
             })
         }
     }
@@ -178,12 +202,14 @@ final class TrackpadEdgeService: ObservableObject {
         let wasSliding = engine.recognizer.isSliding
         // A thumb may have rested since long before the pointer came here.
         if !wasSliding, let landedAt { engine.anchor = landedAt }
+        if landing { engine.recognizer.adopt(current, at: now) }
         let events = engine.recognizer.read(contacts, at: now, sinceKey: sinceKey, allowed: allowed)
         if wasSliding, !engine.recognizer.isSliding { scrollHold.released(at: now) }
         engine.lastFrame = now
         engines[key] = engine
         let awaitsRegrip = engine.recognizer.awaitsRegrip
         let palms = engine.recognizer.palms
+        let landedWith = engine.recognizer.map.settings
         let anchor = engine.anchor
         // The pad reports far faster than a drawing needs, but the last
         // finger leaving always has to reach it.
@@ -194,7 +220,7 @@ final class TrackpadEdgeService: ObservableObject {
         if !events.isEmpty || shows {
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.running else { return }
-                for event in events { self.handle(event, from: key, anchor: anchor) }
+                for event in events { self.handle(event, from: key, settings: landedWith, anchor: anchor) }
                 if shows, self.watchers > 0 {
                     self.liveContacts = contacts
                     self.livePalms = palms
@@ -211,18 +237,20 @@ final class TrackpadEdgeService: ObservableObject {
     /// With no finger left on the pad there may be no further frame to end on.
     private func expireSlide(on key: UInt) {
         let now = ProcessInfo.processInfo.systemUptime
-        let events = lock.withLock { () -> [TrackpadEdgeRecognizer.Event] in
+        let (events, settings) = lock.withLock { () -> ([TrackpadEdgeRecognizer.Event], TrackpadEdgeSettings) in
             let events = engines[key]?.recognizer.expire(at: now) ?? []
             if !events.isEmpty { scrollHold.released(at: now) }
-            return events
+            return (events, engines[key]?.recognizer.map.settings ?? current)
         }
-        for event in events { handle(event, from: key, anchor: nil) }
+        for event in events { handle(event, from: key, settings: settings, anchor: nil) }
     }
 
     // MARK: - Gestures (main thread)
 
-    private func handle(_ event: TrackpadEdgeRecognizer.Event, from key: UInt, anchor: CGPoint?) {
-        let (settings, deviceID) = lock.withLock { (self.settings, engines[key]?.deviceID ?? 0) }
+    /// `settings` are the ones the hand landed with.
+    private func handle(_ event: TrackpadEdgeRecognizer.Event, from key: UInt,
+                        settings: TrackpadEdgeSettings, anchor: CGPoint?) {
+        let deviceID = lock.withLock { engines[key]?.deviceID ?? 0 }
         switch event {
         case .slideBegan(let slider):
             endSession()

@@ -14,6 +14,7 @@ struct TrackpadEdgesCard: View {
     @State private var settings = TrackpadEdgeService.savedSettings
     @State private var selected = TrackpadSection.topRight
     @State private var moreOptionsExpanded = false
+    @State private var editedApp: EditedApp?
 
     private var text: TrackpadEdgeStrings { FeatureStrings.trackpadEdges(l10n.language) }
 
@@ -45,6 +46,7 @@ struct TrackpadEdgesCard: View {
                         Toggle(text.trackSwipeReversed, isOn: $settings.trackSwipeReversed)
                     }
                     Toggle(text.controlCenterSwipe, isOn: $settings.controlCenterSwipe)
+                    appList
                     DisclosureGroup(FeatureStrings.mouseClickDebounce(l10n.language).moreOptions,
                                     isExpanded: $moreOptionsExpanded) {
                         moreOptions.padding(.top, 10)
@@ -63,6 +65,42 @@ struct TrackpadEdgesCard: View {
             let saved = TrackpadEdgeSettings.decode(stored)
             if saved != settings { settings = saved }
         }
+        .sheet(item: $editedApp) { app in
+            TrackpadAppRuleEditor(name: InstalledApps.name(for: app.id), everywhere: settings,
+                                  rule: rule(for: app.id))
+        }
+    }
+
+    // MARK: - Apps
+
+    private struct EditedApp: Identifiable { let id: String }
+
+    /// A listed app starts with the edges off, the usual reason to list one.
+    private var appList: some View {
+        let list = FeatureStrings.switcherAppRules(l10n.language)
+        return AppBundleList(title: text.apps, caption: text.appsCaption,
+                             addTitle: list.addButton, removeLabel: list.removeButton,
+                             bundleIDs: Array(settings.apps.keys), reachesEveryApp: true,
+                             onAdd: { settings.apps[$0] = TrackpadAppRule(isOff: true) },
+                             onRemove: { settings.apps[$0] = nil }) { app in
+            if !rule(for: app).wrappedValue.isOff {
+                Button(FeatureStrings.clipboard(l10n.language).edit) { editedApp = EditedApp(id: app) }
+                    .controlSize(.small)
+            }
+            Picker(text.title, selection: rule(for: app).isOff) {
+                Text(l10n.s.middleClickTapOff).tag(true)
+                Text(text.appOwn).tag(false)
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+        }
+    }
+
+    /// An app taken off the list meanwhile is not put back by a late edit.
+    private func rule(for app: String) -> Binding<TrackpadAppRule> {
+        Binding(get: { settings.apps[app] ?? TrackpadAppRule() },
+                set: { if settings.apps[app] != nil { settings.apps[app] = $0 } })
     }
 
     // MARK: - Sliders
@@ -86,17 +124,8 @@ struct TrackpadEdgesCard: View {
     private func levelPicker(_ title: String, _ level: Binding<TrackpadLevel>) -> some View {
         Picker(title, selection: level) {
             ForEach(TrackpadLevel.allCases) { option in
-                Text(name(of: option)).tag(option)
+                Text(option.name(l10n.language)).tag(option)
             }
-        }
-    }
-
-    private func name(of level: TrackpadLevel) -> String {
-        switch level {
-        case .brightness: return FeatureStrings.notch(l10n.language).brightness
-        case .volume: return FeatureStrings.notch(l10n.language).volume
-        case .keyboardLight: return FeatureStrings.brightness(l10n.language).keyboardLight
-        case .nothing: return text.nothing
         }
     }
 
@@ -148,7 +177,7 @@ struct TrackpadEdgesCard: View {
                     .frame(maxWidth: 220)
             }
             ForEach(usedLevels) { level in
-                LabeledContent("\(text.sensitivity) (\(name(of: level)))") {
+                LabeledContent("\(text.sensitivity) (\(level.name(l10n.language)))") {
                     Slider(value: sensitivity(for: level), in: TrackpadEdgeSettings.sensitivityRange)
                         .frame(maxWidth: 220)
                 }
@@ -178,11 +207,76 @@ struct TrackpadEdgesCard: View {
     }
 }
 
+private extension TrackpadLevel {
+    func name(_ language: AppLanguage) -> String {
+        switch self {
+        case .brightness: return FeatureStrings.notch(language).brightness
+        case .volume: return FeatureStrings.notch(language).volume
+        case .keyboardLight: return FeatureStrings.brightness(language).keyboardLight
+        case .nothing: return FeatureStrings.trackpadEdges(language).nothing
+        }
+    }
+}
+
+/// What one app changes. Everything starts out the same as elsewhere.
+private struct TrackpadAppRuleEditor: View {
+    let name: String
+    let everywhere: TrackpadEdgeSettings
+    @Binding var rule: TrackpadAppRule
+
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var l10n = L10n.shared
+
+    private var text: TrackpadEdgeStrings { FeatureStrings.trackpadEdges(l10n.language) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(name).font(.title3.weight(.semibold))
+            levelPicker(everywhere.layout == .sides ? text.leftEdge : text.topLeftHalf, $rule.leading)
+            levelPicker(everywhere.layout == .sides ? text.rightEdge : text.topRightHalf, $rule.trailing)
+            Divider()
+            Text(text.sections).font(.subheadline.weight(.medium))
+            ForEach(TrackpadSection.allCases) { section in
+                TrackpadSectionRow(title: text.name(of: section), isSelected: false,
+                                   action: action(for: section),
+                                   followsOthers: follows(section)) {}
+            }
+            HStack {
+                Spacer()
+                Button(FeatureStrings.screenshot(l10n.language).done) { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(18)
+        .frame(width: 460)
+    }
+
+    private func levelPicker(_ title: String, _ level: Binding<TrackpadLevel?>) -> some View {
+        Picker(title, selection: level) {
+            Text(text.appSame).tag(TrackpadLevel?.none)
+            Divider()
+            ForEach(TrackpadLevel.allCases) { Text($0.name(l10n.language)).tag(Optional($0)) }
+        }
+    }
+
+    private func action(for section: TrackpadSection) -> Binding<TrackpadSectionAction> {
+        Binding(get: { rule.sections[section.rawValue] ?? TrackpadSectionAction() },
+                set: { rule.sections[section.rawValue] = $0 })
+    }
+
+    private func follows(_ section: TrackpadSection) -> Binding<Bool> {
+        Binding(get: { rule.sections[section.rawValue] == nil },
+                set: { rule.sections[section.rawValue] = $0 ? nil : TrackpadSectionAction() })
+    }
+}
+
 /// One section: what it runs, and the target that action needs.
 private struct TrackpadSectionRow: View {
     let title: String
     let isSelected: Bool
     @Binding var action: TrackpadSectionAction
+    /// Only for one app's own choices, which may leave a section as it is.
+    var followsOthers: Binding<Bool>?
     let select: () -> Void
 
     @ObservedObject private var l10n = L10n.shared
@@ -195,7 +289,11 @@ private struct TrackpadSectionRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Picker(selection: kind) {
-                    ForEach(TrackpadSectionAction.Kind.allCases) { Text(name(of: $0)).tag($0) }
+                    if followsOthers != nil {
+                        Text(text.appSame).tag(TrackpadSectionAction.Kind?.none)
+                        Divider()
+                    }
+                    ForEach(TrackpadSectionAction.Kind.allCases) { Text(name(of: $0)).tag(Optional($0)) }
                 } label: {
                     Text(title).fontWeight(isSelected ? .semibold : .regular)
                 }
@@ -215,10 +313,15 @@ private struct TrackpadSectionRow: View {
     }
 
     /// A new kind starts with an empty target, never the last one's.
-    private var kind: Binding<TrackpadSectionAction.Kind> {
-        Binding(get: { action.kind }, set: { kind in
-            guard kind != action.kind else { return }
+    private var kind: Binding<TrackpadSectionAction.Kind?> {
+        let current = followsOthers?.wrappedValue == true ? nil : action.kind
+        return Binding(get: { current }, set: { kind in
+            guard kind != current else { return }
             select()
+            guard let kind else {
+                followsOthers?.wrappedValue = true
+                return
+            }
             action = TrackpadSectionAction(
                 kind: kind, payload: kind == .timer ? String(TrackpadSectionAction.defaultMinutes) : "")
             if kind == .item { editsItem = true }

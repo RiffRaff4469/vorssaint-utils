@@ -40,14 +40,18 @@ enum TrackpadEdgeRecognizerTests {
             frame()
         }
 
-        mutating func land(_ contacts: (Int32, Double, Double)..., length: Double = 9, weight: Double = 1,
+        mutating func land(_ contacts: (Int32, Double, Double)..., length: Double = 9, width: Double = 7,
+                           weight: Double = 1,
                            gap: Double = 0.008) {
-            for (id, x, y) in contacts { down[id] = TrackpadContact(id: id, x: x, y: y, length: length, weight: weight) }
+            for (id, x, y) in contacts {
+                down[id] = TrackpadContact(id: id, x: x, y: y, length: length, width: width, weight: weight)
+            }
             frame(after: gap)
         }
 
-        mutating func spread(_ id: Int32, length: Double, weight: Double) {
+        mutating func spread(_ id: Int32, length: Double, width: Double = 7, weight: Double) {
             down[id]!.length = length
+            down[id]!.width = width
             down[id]!.weight = weight
             frame()
         }
@@ -92,6 +96,66 @@ enum TrackpadEdgeRecognizerTests {
         dial(suite)
         scrollHold(suite)
         settings(suite)
+        apps(suite)
+    }
+
+    /// One app's own choices, and when they take over.
+    private static func apps(_ suite: TestSuite) {
+        var settings = TrackpadEdgeSettings()
+        settings.trackSwipe = true
+        settings.sections[TrackpadSection.topLeft.rawValue] = TrackpadSectionAction(kind: .playPause)
+        var plain = settings
+        plain.apps = [:]
+        var own = TrackpadAppRule()
+        own.leading = .volume
+        own.sections = [TrackpadSection.topRight.rawValue: TrackpadSectionAction()]
+        settings.apps = ["app.off": TrackpadAppRule(isOff: true), "app.own": own, "app.same": TrackpadAppRule()]
+
+        let off = settings.applied(to: "app.off")
+        suite.expect(off.leading == .nothing && off.trailing == .nothing && off.sections.isEmpty
+                     && !off.trackSwipe && !off.controlCenterSwipe, "an app can have the edges off altogether")
+        let mixed = settings.applied(to: "app.own")
+        suite.expect(mixed.leading == .volume && mixed.trailing == .volume && mixed.trackSwipe
+                     && mixed.action(for: .topRight).kind == .none
+                     && mixed.action(for: .topLeft).kind == .playPause,
+                     "an app changes only what it names, down to a section it silences")
+        suite.expect([nil, "app.other", "app.same"].allSatisfy { settings.applied(to: $0) == plain },
+                     "every other app gets the usual settings")
+        suite.expect(TrackpadEdgeSettings.decode(settings.encoded()) == settings
+                     && TrackpadEdgeSettings.decode(plain.encoded()) == plain, "the choices are saved")
+        let old = TrackpadEdgeSettings.decode(Data(#"{"leading":"volume","trailing":"brightness"}"#.utf8))
+        suite.expect(old.apps.isEmpty && old.leading == .volume && old.trailing == .brightness,
+                     "settings saved before apps had their own load unchanged")
+        let newer = TrackpadEdgeSettings.decode(Data("""
+        {"apps":{"a":{"isOff":true,"leading":"warp"},"b":7,
+                 "c":{"trailing":"nothing","sections":{"topLeft":{"kind":"teleport"}}}}}
+        """.utf8))
+        suite.expect(newer.apps.keys.sorted() == ["a", "c"] && newer.apps["a"] == TrackpadAppRule(isOff: true)
+                     && newer.apps["c"]?.trailing == .nothing && newer.apps["c"]?.sections.isEmpty == true,
+                     "an unknown choice in one app leaves its others and the other apps alone")
+
+        var pad = Pad()
+        pad.land((1, 0.02, 0.3)); pad.move(1, dy: 10)
+        pad.recognizer.adopt(off, at: pad.time)
+        pad.move(1, dy: 10)
+        suite.expect(near(pad.travel(.leading), 20), "a slide keeps the settings it began with")
+        pad.lift(1); pad.hold(0.2)
+        pad.recognizer.adopt(off, at: pad.time)
+        pad.land((2, 0.02, 0.3))
+        suite.expect(!pad.recognizer.holdsScrolling, "an app with the edges off keeps its scrolling")
+        pad.move(2, dy: 10); pad.lift(2); pad.tap(3, 0.98, 0.98); pad.tap(4, 0.98, 0.98)
+        suite.expect(near(pad.travel(.leading), 20) && !pad.events.contains(.doubleTap(.topRight))
+                     && !pad.recognizer.swallowsClick(at: pad.time), "and its clicks")
+        pad = Pad()
+        pad.tap(1, 0.98, 0.98)
+        pad.recognizer.adopt(settings.applied(to: "app.other"), at: pad.time)
+        pad.tap(2, 0.98, 0.98)
+        suite.expect(!pad.events.contains(.doubleTap(.topRight)), "a double tap never spans two apps")
+        pad = Pad()
+        pad.land((1, 0.02, 0.3)); pad.hold(0.5)
+        pad.recognizer.adopt(off, at: pad.time)
+        pad.land((2, 0.98, 0.4)); pad.move(2, dy: 10)
+        suite.expect(!pad.slid, "a thumb resting since the last app does not carry its settings over")
     }
 
     private static func slides(_ suite: TestSuite) {
@@ -206,6 +270,30 @@ enum TrackpadEdgeRecognizerTests {
                      "a palm that landed like a fingertip ends its slide once it spreads")
         pad.land((2, 0.02, 0.5)); pad.move(2, dy: 10)
         suite.expect(near(pad.travel(.leading), 10), "and a finger can slide while it rests")
+
+        pad = Pad()
+        pad.land((1, 0.02, 0.3), length: 12.1, width: 10.2, weight: 1.77); pad.move(1, dy: 20)
+        suite.expect(near(pad.travel(.leading), 20), "the widest thumb measured still slides")
+        pad = Pad()
+        pad.land((1, 0.02, 0.3), length: 13, width: 12.5, weight: 0.9); pad.move(1, dy: 20)
+        suite.expect(pad.events.isEmpty && pad.recognizer.palms == [1],
+                     "a palm that covers little and is short is still too wide for a finger")
+        pad = Pad()
+        pad.tap(1, 0.98, 0.97)
+        pad.land((2, 0.98, 0.97), length: 13, width: 12.5); pad.hold(0.04); pad.lift(2)
+        suite.expect(pad.events.isEmpty, "and is never half of a double tap")
+        pad = Pad()
+        pad.land((1, 0.02, 0.1)); pad.move(1, dy: 10, frames: 4)
+        for _ in 0..<5 {
+            pad.move(1, dy: 4, frames: 1)
+            pad.spread(1, length: 14.5, weight: 1.4)
+        }
+        pad.move(1, dy: 4, frames: 1); pad.move(1, dy: 6)
+        suite.expect(near(pad.travel(.leading), 40) && pad.recognizer.isSliding,
+                     "a fast swipe smears a fingertip long without ending its slide")
+        pad.spread(1, length: 17.5, weight: 1.4)
+        suite.expect(!pad.recognizer.isSliding && pad.recognizer.palms == [1],
+                     "the side of a hand coming to rest still ends it")
 
         pad = Pad()
         pad.land((1, 0.5, 0.05)); pad.hold(0.5); pad.land((2, 0.98, 0.4)); pad.move(2, dy: 15)

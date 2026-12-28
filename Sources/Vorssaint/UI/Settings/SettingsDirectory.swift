@@ -420,6 +420,7 @@ enum SettingsDirectory {
                                         (.middleClick, [s.middleClickTapPicker, s.middleClickEnable]),
                                         (.trackpadEdges, [FeatureStrings.trackpadEdges(language).title,
                                                           FeatureStrings.trackpadEdges(language).sections,
+                                                          FeatureStrings.trackpadEdges(language).apps,
                                                           FeatureStrings.trackpadEdges(language).haptics]),
                                         (.focusFollowsMouse, [s.focusFollowsMouseName,
                                                               s.focusFollowsMouseDelay,
