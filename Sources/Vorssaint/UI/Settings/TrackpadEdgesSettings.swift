@@ -46,6 +46,7 @@ struct TrackpadEdgesCard: View {
                         Toggle(text.trackSwipeReversed, isOn: $settings.trackSwipeReversed)
                     }
                     Toggle(text.controlCenterSwipe, isOn: $settings.controlCenterSwipe)
+                    if Self.hasResolve || settings.scrubsResolve { resolveOptions }
                     appList
                     DisclosureGroup(FeatureStrings.mouseClickDebounce(l10n.language).moreOptions,
                                     isExpanded: $moreOptionsExpanded) {
@@ -68,6 +69,29 @@ struct TrackpadEdgesCard: View {
         .sheet(item: $editedApp) { app in
             TrackpadAppRuleEditor(name: InstalledApps.name(for: app.id), everywhere: settings,
                                   rule: rule(for: app.id))
+        }
+    }
+
+    // MARK: - DaVinci Resolve
+
+    private static let hasResolve = TrackpadScrub.resolveApps.contains {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil
+    }
+
+    @ViewBuilder
+    private var resolveOptions: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(text.scrubResolve, isOn: $settings.scrubsResolve)
+            Text(text.scrubResolveCaption)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if settings.scrubsResolve {
+            LabeledContent(text.sensitivity) {
+                Slider(value: $settings.scrubSensitivity, in: TrackpadEdgeSettings.sensitivityRange)
+                    .frame(maxWidth: 220)
+            }
         }
     }
 

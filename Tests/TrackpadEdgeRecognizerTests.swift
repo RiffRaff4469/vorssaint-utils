@@ -97,6 +97,77 @@ enum TrackpadEdgeRecognizerTests {
         scrollHold(suite)
         settings(suite)
         apps(suite)
+        scrubbing(suite)
+    }
+
+    /// The top edge in DaVinci Resolve.
+    private static func scrubbing(_ suite: TestSuite) {
+        func scrubbed(_ pad: Pad) -> Double {
+            pad.events.reduce(0) { if case .scrubMoved(let mm) = $1 { return $0 + mm } else { return $0 } }
+        }
+        for layout in TrackpadSliderLayout.allCases {
+            var pad = Pad { $0.scrubsResolve = true; $0.layout = layout }
+            pad.land((1, 0.3, 0.95)); pad.move(1, dx: 40); pad.move(1, dx: -10, dy: -30)
+            suite.expect(pad.events.first == .scrubBegan && near(scrubbed(pad), 30) && !pad.slid
+                         && pad.recognizer.holdsScrolling, "a finger along the top edge scrubs (\(layout.rawValue))")
+            pad.lift(1); pad.hold(0.2)
+            suite.expect(pad.events.last == .scrubEnded, "and stops when it lifts (\(layout.rawValue))")
+        }
+        var pad = Pad { $0.scrubsResolve = true }
+        pad.land((1, 0.02, 0.95)); pad.move(1, dy: -20); pad.lift(1); pad.hold(0.2)
+        suite.expect(near(pad.travel(.leading), -20) && scrubbed(pad) == 0,
+                     "a side slide may still start in the corner")
+        pad.land((2, 0.5, 0.95)); pad.move(2, dy: -20); pad.lift(2); pad.hold(0.2)
+        pad.land((3, 0.5, 0.5)); pad.move(3, dx: 20); pad.lift(3); pad.hold(0.2)
+        pad.land((4, 0.4, 0.95), (5, 0.5, 0.95)); pad.move(4, 5, dx: 20); pad.lift(4, 5); pad.hold(0.2)
+        suite.expect(scrubbed(pad) == 0,
+                     "pointing down from the top, elsewhere or scrolling with two fingers is not scrubbing")
+        pad.tap(6, 0.98, 0.98); pad.tap(7, 0.98, 0.98)
+        suite.expect(pad.events.last == .doubleTap(.topRight), "sections still answer a double tap")
+        pad = Pad()
+        pad.land((1, 0.3, 0.95)); pad.move(1, dx: 40)
+        suite.expect(scrubbed(pad) == 0, "nothing scrubs until it is chosen")
+
+        var settings = TrackpadEdgeSettings()
+        suite.expect(!settings.scrubsResolve, "it starts out off")
+        settings.scrubsResolve = true
+        settings.scrubSensitivity = 2
+        suite.expect(TrackpadEdgeSettings.decode(settings.encoded()) == settings, "its choices are saved")
+        let resolve = "com.blackmagic-design.DaVinciResolve"
+        suite.expect(settings.applied(to: resolve).scrubsResolve && !settings.applied(to: "app.other").scrubsResolve
+                     && !settings.applied(to: nil).scrubsResolve, "only Resolve is scrubbed")
+        settings.apps[resolve] = TrackpadAppRule(isOff: true)
+        suite.expect(settings.applied(to: resolve).scrubsResolve && settings.applied(to: resolve).leading == .nothing,
+                     "even with its other edges off")
+
+        /// Frames covered by the same travel at a steady pace, and the keys it took.
+        func play(_ perStep: Double, _ steps: Int,
+                  _ sensitivity: Double = 1) -> (frames: Int, seconds: Int, most: Int) {
+            var scrub = TrackpadScrub()
+            var result = (frames: 0, seconds: 0, most: 0)
+            for _ in 0..<steps {
+                scrub.add(perStep)
+                let step = scrub.step(sensitivity: sensitivity)
+                result.frames += step.frames
+                result.seconds += step.seconds
+                result.most = max(result.most, abs(step.frames) + abs(step.seconds))
+            }
+            return result
+        }
+        let slow = play(0.5, 100)
+        suite.expect(slow.seconds == 0 && (39...40).contains(slow.frames) && slow.most == 1,
+                     "slow travel goes one frame at a time")
+        let back = play(-0.5, 100)
+        suite.expect(back.seconds == 0 && back.frames == -slow.frames, "and the same backwards")
+        let fast = play(12, 10)
+        suite.expect(fast.seconds > 10 && fast.frames == 0 && fast.most <= TrackpadScrub.mostKeys,
+                     "fast travel covers seconds without flooding Resolve")
+        suite.expect(play(0.5, 100, 0.5).frames < slow.frames, "sensitivity slows it down")
+        var turn = TrackpadScrub()
+        turn.add(12); _ = turn.step(sensitivity: 1)
+        turn.add(-2)
+        suite.expect(turn.step(sensitivity: 1).frames == -1, "turning back takes effect at once")
+        suite.expect(turn.step(sensitivity: 1) == TrackpadScrub.Step(), "a finger at rest sends nothing")
     }
 
     /// One app's own choices, and when they take over.

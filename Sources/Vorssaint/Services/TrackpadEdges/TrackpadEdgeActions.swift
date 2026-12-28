@@ -50,6 +50,25 @@ enum TrackpadEdgeActions {
         }
     }
 
+    /// The arrow keys, straight to Resolve, so none can reach another app.
+    /// False once it is no longer in front.
+    static func moveResolve(_ step: TrackpadScrub.Step) -> Bool {
+        guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
+              app.bundleIdentifier.map(TrackpadScrub.resolveApps.contains) == true else { return false }
+        for (count, shift) in [(step.seconds, true), (step.frames, false)] {
+            for _ in 0..<abs(count) {
+                for down in [true, false] {
+                    let event = CGEvent(keyboardEventSource: nil, virtualKey: count > 0 ? 124 : 123, keyDown: down)
+                    // The flags a real arrow key carries.
+                    event?.flags = shift ? [.maskNumericPad, .maskSecondaryFn, .maskShift]
+                                         : [.maskNumericPad, .maskSecondaryFn]
+                    event?.postToPid(app.processIdentifier)
+                }
+            }
+        }
+        return true
+    }
+
     private static func press(_ key: RadialMenuMediaKey) {
         RadialMenuService.shared.perform(RadialMenuItem(kind: .media, payload: key.rawValue))
     }

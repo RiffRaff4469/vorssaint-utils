@@ -62,6 +62,8 @@ struct TrackpadEdgeStrings {
     let appsCaption: String
     let appOwn: String
     let appSame: String
+    let scrubResolve: String
+    let scrubResolveCaption: String
 
     func reachBottom(percent: Int) -> String { String(format: reachBottomFormat, percent) }
 
@@ -161,7 +163,9 @@ extension TrackpadEdgeStrings {
         apps: "Settings by app",
         appsCaption: "While one of these apps is in front, the edges are off or follow its own choices.",
         appOwn: "Own choices",
-        appSame: "Same as elsewhere"
+        appSame: "Same as elsewhere",
+        scrubResolve: "Scrub the DaVinci Resolve timeline along the top edge",
+        scrubResolveCaption: "Slide one finger slowly to go frame by frame, or fast to cover seconds. Works only while Resolve is in front."
     )
 
     static let nl = TrackpadEdgeStrings(
@@ -222,7 +226,9 @@ extension TrackpadEdgeStrings {
         apps: "Instellingen per app",
         appsCaption: "Zolang een van deze apps vooraan staat, zijn de randen uit of volgen ze eigen keuzes.",
         appOwn: "Eigen keuzes",
-        appSame: "Zelfde als elders"
+        appSame: "Zelfde als elders",
+        scrubResolve: "Scrub door de DaVinci Resolve-tijdlijn langs de bovenrand",
+        scrubResolveCaption: "Schuif langzaam met één vinger om per beeld te gaan, of snel om seconden te overbruggen. Werkt alleen als Resolve vooraan staat."
     )
 
     static let ptBR = TrackpadEdgeStrings(
@@ -283,7 +289,9 @@ extension TrackpadEdgeStrings {
         apps: "Ajustes por app",
         appsCaption: "Enquanto um destes apps está em primeiro plano, as bordas ficam desativadas ou seguem escolhas próprias.",
         appOwn: "Escolhas próprias",
-        appSame: "Igual ao resto"
+        appSame: "Igual ao resto",
+        scrubResolve: "Percorrer a timeline do DaVinci Resolve pela borda superior",
+        scrubResolveCaption: "Deslize um dedo devagar para ir quadro a quadro ou rápido para avançar segundos. Só funciona com o Resolve em primeiro plano."
     )
 
     static let tr = TrackpadEdgeStrings(
@@ -344,7 +352,9 @@ extension TrackpadEdgeStrings {
         apps: "Uygulamaya göre ayarlar",
         appsCaption: "Bu uygulamalardan biri öndeyken kenarlar kapalıdır veya o uygulamanın kendi seçimlerini kullanır.",
         appOwn: "Kendi seçimleri",
-        appSame: "Diğer yerlerdeki gibi"
+        appSame: "Diğer yerlerdeki gibi",
+        scrubResolve: "DaVinci Resolve zaman çizelgesinde üst kenarla gezin",
+        scrubResolveCaption: "Kare kare ilerlemek için bir parmağınızı yavaşça, saniyeler atlamak için hızlıca kaydırın. Yalnızca Resolve öndeyken çalışır."
     )
 
     static let ru = TrackpadEdgeStrings(
@@ -405,7 +415,9 @@ extension TrackpadEdgeStrings {
         apps: "Настройки по приложениям",
         appsCaption: "Пока одно из этих приложений активно, края отключены или работают по его собственным настройкам.",
         appOwn: "Свои настройки",
-        appSame: "Как везде"
+        appSame: "Как везде",
+        scrubResolve: "Прокручивать таймлайн DaVinci Resolve вдоль верхнего края",
+        scrubResolveCaption: "Медленно ведите одним пальцем для перехода по кадрам, быстро для перехода по секундам. Работает, только когда Resolve активен."
     )
 
     static let es = TrackpadEdgeStrings(
@@ -466,7 +478,9 @@ extension TrackpadEdgeStrings {
         apps: "Ajustes por app",
         appsCaption: "Mientras una de estas apps está en primer plano, los bordes se desactivan o siguen sus propias opciones.",
         appOwn: "Opciones propias",
-        appSame: "Igual que en el resto"
+        appSame: "Igual que en el resto",
+        scrubResolve: "Recorrer la línea de tiempo de DaVinci Resolve con el borde superior",
+        scrubResolveCaption: "Desliza un dedo despacio para ir fotograma a fotograma o rápido para avanzar segundos. Solo funciona con Resolve en primer plano."
     )
 
     static let ca = TrackpadEdgeStrings(
@@ -527,7 +541,9 @@ extension TrackpadEdgeStrings {
         apps: "Configuració per app",
         appsCaption: "Mentre una d’aquestes apps és en primer pla, les vores estan desactivades o segueixen les seves pròpies opcions.",
         appOwn: "Opcions pròpies",
-        appSame: "Igual que a la resta"
+        appSame: "Igual que a la resta",
+        scrubResolve: "Recórrer la línia de temps de DaVinci Resolve amb la vora superior",
+        scrubResolveCaption: "Llisca un dit a poc a poc per anar fotograma a fotograma o de pressa per avançar segons. Només funciona amb Resolve en primer pla."
     )
 
     static let sk = TrackpadEdgeStrings(
@@ -588,7 +604,9 @@ extension TrackpadEdgeStrings {
         apps: "Nastavenia podľa aplikácie",
         appsCaption: "Kým je jedna z týchto aplikácií v popredí, okraje sú vypnuté alebo sa riadia jej vlastnými voľbami.",
         appOwn: "Vlastné voľby",
-        appSame: "Rovnako ako inde"
+        appSame: "Rovnako ako inde",
+        scrubResolve: "Posúvať časovú os DaVinci Resolve po hornom okraji",
+        scrubResolveCaption: "Pomalým ťahom jedného prsta idete po snímkach, rýchlym po sekundách. Funguje len vtedy, keď je Resolve v popredí."
     )
 
     static let cs = TrackpadEdgeStrings(
@@ -649,7 +667,9 @@ extension TrackpadEdgeStrings {
         apps: "Nastavení podle aplikace",
         appsCaption: "Když je některá z těchto aplikací v popředí, okraje jsou vypnuté nebo se řídí jejími vlastními volbami.",
         appOwn: "Vlastní volby",
-        appSame: "Stejně jako jinde"
+        appSame: "Stejně jako jinde",
+        scrubResolve: "Posouvat časovou osu DaVinci Resolve po horním okraji",
+        scrubResolveCaption: "Pomalým tahem jednoho prstu jdete po snímcích, rychlým po sekundách. Funguje jen tehdy, když je Resolve v popředí."
     )
 
     static let de = TrackpadEdgeStrings(
@@ -710,7 +730,9 @@ extension TrackpadEdgeStrings {
         apps: "Einstellungen pro App",
         appsCaption: "Solange eine dieser Apps im Vordergrund ist, sind die Ränder aus oder folgen eigenen Einstellungen.",
         appOwn: "Eigene Einstellungen",
-        appSame: "Wie überall"
+        appSame: "Wie überall",
+        scrubResolve: "Am oberen Rand durch die DaVinci Resolve-Timeline scrubben",
+        scrubResolveCaption: "Langsam mit einem Finger streichen für einzelne Bilder, schnell für Sekunden. Funktioniert nur, wenn Resolve im Vordergrund ist."
     )
 
     static let fr = TrackpadEdgeStrings(
@@ -771,7 +793,9 @@ extension TrackpadEdgeStrings {
         apps: "Réglages par app",
         appsCaption: "Quand l’une de ces apps est au premier plan, les bords sont désactivés ou suivent ses propres choix.",
         appOwn: "Choix propres",
-        appSame: "Comme ailleurs"
+        appSame: "Comme ailleurs",
+        scrubResolve: "Parcourir la timeline de DaVinci Resolve sur le bord supérieur",
+        scrubResolveCaption: "Glissez un doigt lentement pour avancer image par image, ou vite pour parcourir des secondes. Fonctionne seulement quand Resolve est au premier plan."
     )
 
     static let it = TrackpadEdgeStrings(
@@ -832,7 +856,9 @@ extension TrackpadEdgeStrings {
         apps: "Impostazioni per app",
         appsCaption: "Quando una di queste app è in primo piano, i bordi sono disattivati o seguono le sue scelte.",
         appOwn: "Scelte proprie",
-        appSame: "Come altrove"
+        appSame: "Come altrove",
+        scrubResolve: "Scorri la timeline di DaVinci Resolve lungo il bordo superiore",
+        scrubResolveCaption: "Fai scorrere un dito lentamente per andare fotogramma per fotogramma, o velocemente per coprire secondi. Funziona solo con Resolve in primo piano."
     )
 
     static let ja = TrackpadEdgeStrings(
@@ -893,7 +919,9 @@ extension TrackpadEdgeStrings {
         apps: "アプリごとの設定",
         appsCaption: "これらのアプリが前面にある間は、端の操作がオフになるか、そのアプリ専用の設定に従います。",
         appOwn: "専用の設定",
-        appSame: "ほかと同じ"
+        appSame: "ほかと同じ",
+        scrubResolve: "上端で DaVinci Resolve のタイムラインをスクラブ",
+        scrubResolveCaption: "1本指でゆっくりなぞると1フレームずつ、速くなぞると秒単位で移動します。Resolve が前面にあるときだけ動作します。"
     )
 
     static let ko = TrackpadEdgeStrings(
@@ -954,7 +982,9 @@ extension TrackpadEdgeStrings {
         apps: "앱별 설정",
         appsCaption: "이 앱 중 하나가 맨 앞에 있는 동안 가장자리가 꺼지거나 해당 앱의 개별 설정을 따릅니다.",
         appOwn: "개별 설정",
-        appSame: "다른 곳과 동일"
+        appSame: "다른 곳과 동일",
+        scrubResolve: "위쪽 가장자리로 DaVinci Resolve 타임라인 탐색",
+        scrubResolveCaption: "한 손가락을 천천히 밀면 프레임 단위로, 빠르게 밀면 초 단위로 이동합니다. Resolve가 맨 앞에 있을 때만 작동합니다."
     )
 
     static let zhHans = TrackpadEdgeStrings(
@@ -1015,7 +1045,9 @@ extension TrackpadEdgeStrings {
         apps: "按 App 设置",
         appsCaption: "当其中某个 App 位于最前面时，边缘会关闭或使用该 App 自己的设置。",
         appOwn: "单独设置",
-        appSame: "与其他地方相同"
+        appSame: "与其他地方相同",
+        scrubResolve: "沿上边缘拖动浏览 DaVinci Resolve 时间线",
+        scrubResolveCaption: "单指慢慢滑动可逐帧移动，快速滑动可跨越数秒。仅当 Resolve 位于最前面时有效。"
     )
 
     static let zhTW = TrackpadEdgeStrings(
@@ -1076,7 +1108,9 @@ extension TrackpadEdgeStrings {
         apps: "依 App 設定",
         appsCaption: "當其中一個 App 位於最前方時，邊緣會關閉或使用該 App 自己的設定。",
         appOwn: "個別設定",
-        appSame: "與其他地方相同"
+        appSame: "與其他地方相同",
+        scrubResolve: "沿上邊緣滑動瀏覽 DaVinci Resolve 時間軸",
+        scrubResolveCaption: "單指慢慢滑動可逐格移動，快速滑動可跨越數秒。僅在 Resolve 位於最前方時有效。"
     )
 
     static let zhHK = TrackpadEdgeStrings(
@@ -1137,7 +1171,9 @@ extension TrackpadEdgeStrings {
         apps: "按 App 設定",
         appsCaption: "當其中一個 App 位於最前方時，邊緣會關閉或使用該 App 自己的設定。",
         appOwn: "個別設定",
-        appSame: "與其他地方相同"
+        appSame: "與其他地方相同",
+        scrubResolve: "沿上邊緣滑動瀏覽 DaVinci Resolve 時間軸",
+        scrubResolveCaption: "單指慢慢滑動可逐格移動，快速滑動可跨越數秒。只在 Resolve 位於最前方時有效。"
     )
 
     static let uk = TrackpadEdgeStrings(
@@ -1198,6 +1234,8 @@ extension TrackpadEdgeStrings {
         apps: "Налаштування за програмами",
         appsCaption: "Поки одна з цих програм активна, краї вимкнено або вони працюють за її власними налаштуваннями.",
         appOwn: "Власні налаштування",
-        appSame: "Як усюди"
+        appSame: "Як усюди",
+        scrubResolve: "Прокручувати таймлайн DaVinci Resolve вздовж верхнього краю",
+        scrubResolveCaption: "Повільно ведіть одним пальцем, щоб рухатися по кадрах, швидко, щоб долати секунди. Працює, лише коли Resolve активний."
     )
 }
