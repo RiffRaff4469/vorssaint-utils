@@ -151,6 +151,15 @@ enum NotchFullscreenTests {
         UserDefaults.standard.enabled = false
         service.updateFullscreenVisibility(displayID: 2)
         suite.expect(!service.hiddenInFullscreen, "disabling the option restores eligibility in fullscreen")
+        SharePrivacyState.quietedDisplays = [2]
+        service.updateFullscreenVisibility(displayID: 1)
+        let elsewhere = service.hiddenInFullscreen
+        service.updateFullscreenVisibility(displayID: 2)
+        suite.expect(!elsewhere && service.hiddenInFullscreen,
+                     "a mirrored display quiets the island there alone, whatever the full-screen option says")
+        SharePrivacyState.quietedDisplays = []
+        service.updateFullscreenVisibility(displayID: 2)
+        suite.expect(!service.hiddenInFullscreen, "the island returns once mirroring ends")
         UserDefaults.standard.enabled = true
         SpaceWindowBridge.value = nil
         service.updateFullscreenVisibility(displayID: 2)

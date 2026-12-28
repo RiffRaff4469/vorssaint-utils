@@ -31,6 +31,8 @@ private final class RecorderSession: NSObject, RecorderCaptureEngineDelegate, @u
     let take: RecorderTakeStore.Take
     let region: RecorderSupport.Region?
     var isAudioOnly: Bool { region == nil }
+    /// A microphone recording never captures the screen; system audio does.
+    var usesScreenStream: Bool { region != nil || capturesSystemAudio }
     private let engine = RecorderCaptureEngine()
     private let pauseClock: RecorderPauseClock
     private let microphone: RecorderMicrophoneCapture?
@@ -504,6 +506,9 @@ final class ScreenRecorderService: ObservableObject {
                                         generation: generation)
         }
     }
+
+    /// The recorder itself may be what macOS reports as watching the screen.
+    var capturesScreen: Bool { session?.usesScreenStream == true }
 
     var hasActiveCapture: Bool {
         isRecording || session != nil || countdown != nil || isAwaitingMicrophone

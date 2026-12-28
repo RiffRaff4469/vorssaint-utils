@@ -10,4 +10,20 @@ import AppKit
 /// window for assistive technology.
 class OverlayPanel: NSPanel {
     override func accessibilitySubrole() -> NSAccessibility.Subrole? { .unknown }
+
+    // A panel opened during a screen share is left out of it from its first frame.
+    override func orderFront(_ sender: Any?) {
+        SharePrivacyState.willShow(self)
+        super.orderFront(sender)
+    }
+
+    override func orderFrontRegardless() {
+        SharePrivacyState.willShow(self)
+        super.orderFrontRegardless()
+    }
+
+    override func makeKeyAndOrderFront(_ sender: Any?) {
+        SharePrivacyState.willShow(self)
+        super.makeKeyAndOrderFront(sender)
+    }
 }

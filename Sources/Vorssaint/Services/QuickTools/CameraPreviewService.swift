@@ -362,6 +362,8 @@ final class CameraPreviewService: ObservableObject {
                                         styleMask: [.borderless, .nonactivatingPanel],
                                         backing: .buffered,
                                         defer: false)
+        // People show their own picture on purpose.
+        panel.identifier = SharePrivacyState.sharedOnPurpose
         panel.title = "Vorssaint"
         panel.isReleasedWhenClosed = false
         // A mirror is something the user drags next to the meeting window.

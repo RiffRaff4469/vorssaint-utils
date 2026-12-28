@@ -340,6 +340,11 @@ struct QuickToolsSettings: View {
                 }
                 .settingsFormSectionAnchor(.cleaningMode)
             }
+
+            if AppFeature.sharePrivacy.isAvailable {
+                SharePrivacySettingsSection()
+                    .settingsFormSectionAnchor(.sharePrivacy)
+            }
         }
         .formStyle(.grouped)
     }

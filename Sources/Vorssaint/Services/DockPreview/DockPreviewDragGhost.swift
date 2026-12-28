@@ -52,6 +52,7 @@ final class DockPreviewDragGhost {
 
         window = ghost
         move(to: pointer)
+        SharePrivacyState.willShow(ghost)
         ghost.orderFrontRegardless()
     }
 

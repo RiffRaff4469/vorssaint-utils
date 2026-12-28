@@ -292,13 +292,12 @@ private enum NotchWindowServerFade {
 
 /// Never key and never main: while the Mac is locked every keystroke belongs
 /// to the password field, and a click on the player must not take it away.
-final class NotchLockScreenPanel: NSPanel {
+final class NotchLockScreenPanel: OverlayPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
     // A window that never holds key focus would otherwise draw its glass as
     // an inactive window does, flat and dull.
     @objc func _hasActiveAppearanceIgnoringKeyFocus() -> Bool { true }
-    override func accessibilitySubrole() -> NSAccessibility.Subrole? { .unknown }
 }
 
 private final class NotchLockScreenHostingView: NSHostingView<AnyView> {
