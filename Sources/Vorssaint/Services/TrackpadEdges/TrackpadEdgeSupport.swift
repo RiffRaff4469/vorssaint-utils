@@ -124,7 +124,8 @@ struct TrackpadEdgeSettings: Codable, Equatable {
     var reach = 1.0
     /// Strip thickness as a share of the surface's width.
     var thickness = 0.08
-    var sensitivity = 1.25
+    /// Set apart for each level: the same travel feels faster on brightness.
+    private var sensitivities: [String: Double] = [:]
     var step = TrackpadLevelStep.smooth
     var fineWithModifiers = true
     var haptics = TrackpadHaptics.medium
@@ -143,7 +144,11 @@ struct TrackpadEdgeSettings: Codable, Equatable {
 
     static let reaches = [1.0, 0.75, 0.5, 0.25]
     static let thicknessRange = 0.04...0.16
-    static let sensitivityRange = 0.5...3.0
+    static let sensitivityRange = 0.25...3.0
+
+    static func defaultSensitivity(for level: TrackpadLevel) -> Double {
+        level == .brightness ? 0.75 : 1
+    }
 
     init() {}
 
@@ -157,7 +162,13 @@ struct TrackpadEdgeSettings: Codable, Equatable {
         read(.trailing, &trailing)
         read(.reach, &reach)
         read(.thickness, &thickness)
-        read(.sensitivity, &sensitivity)
+        read(.sensitivities, &sensitivities)
+        // One value used to serve every level. Its default gives way to the
+        // new ones; a choice stays.
+        if !box.contains(.sensitivities), let old = try? decoder.container(keyedBy: OldKeys.self),
+           let shared = try? old.decode(Double.self, forKey: .sensitivity), shared != 1.25 {
+            for level in TrackpadLevel.allCases where level != .nothing { sensitivities[level.rawValue] = shared }
+        }
         read(.step, &step)
         read(.fineWithModifiers, &fineWithModifiers)
         read(.haptics, &haptics)
@@ -175,7 +186,21 @@ struct TrackpadEdgeSettings: Codable, Equatable {
         }
         reach = Self.reaches.min { abs($0 - reach) < abs($1 - reach) } ?? 1
         thickness = Self.clamp(thickness, to: Self.thicknessRange, fallback: 0.08)
-        sensitivity = Self.clamp(sensitivity, to: Self.sensitivityRange, fallback: 1.25)
+        for level in TrackpadLevel.allCases {
+            guard let saved = sensitivities[level.rawValue] else { continue }
+            setSensitivity(saved, for: level)
+        }
+    }
+
+    private enum OldKeys: String, CodingKey { case sensitivity }
+
+    func sensitivity(for level: TrackpadLevel) -> Double {
+        sensitivities[level.rawValue] ?? Self.defaultSensitivity(for: level)
+    }
+
+    mutating func setSensitivity(_ value: Double, for level: TrackpadLevel) {
+        sensitivities[level.rawValue] = Self.clamp(value, to: Self.sensitivityRange,
+                                                   fallback: Self.defaultSensitivity(for: level))
     }
 
     static func decode(_ data: Data?) -> TrackpadEdgeSettings {

@@ -240,7 +240,7 @@ final class TrackpadEdgeService: ObservableObject {
             let fine = settings.fineWithModifiers && CGEventSource.flagsState(.combinedSessionState)
                 .isSuperset(of: [.maskShift, .maskAlternate])
             let change = session.dial.turn(by: travel, step: settings.step,
-                                           sensitivity: settings.sensitivity, fine: fine)
+                                           sensitivity: settings.sensitivity(for: settings.level(for: slider)), fine: fine)
             self.session = session
             guard let change else { return }
             session.target.apply(change.level, display: settings.display)

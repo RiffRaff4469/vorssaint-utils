@@ -125,6 +125,15 @@ struct TrackpadEdgesCard: View {
 
     // MARK: - More options
 
+    private var usedLevels: [TrackpadLevel] {
+        TrackpadLevel.allCases.filter { $0 != .nothing && ($0 == settings.leading || $0 == settings.trailing) }
+    }
+
+    private func sensitivity(for level: TrackpadLevel) -> Binding<Double> {
+        Binding(get: { settings.sensitivity(for: level) },
+                set: { settings.setSensitivity($0, for: level) })
+    }
+
     private var moreOptions: some View {
         VStack(alignment: .leading, spacing: 10) {
             if settings.layout == .sides {
@@ -138,9 +147,11 @@ struct TrackpadEdgesCard: View {
                 Slider(value: $settings.thickness, in: TrackpadEdgeSettings.thicknessRange)
                     .frame(maxWidth: 220)
             }
-            LabeledContent(text.sensitivity) {
-                Slider(value: $settings.sensitivity, in: TrackpadEdgeSettings.sensitivityRange)
-                    .frame(maxWidth: 220)
+            ForEach(usedLevels) { level in
+                LabeledContent("\(text.sensitivity) (\(name(of: level)))") {
+                    Slider(value: sensitivity(for: level), in: TrackpadEdgeSettings.sensitivityRange)
+                        .frame(maxWidth: 220)
+                }
             }
             Picker(text.step, selection: $settings.step) {
                 Text(text.stepSmooth).tag(TrackpadLevelStep.smooth)

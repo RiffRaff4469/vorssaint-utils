@@ -398,9 +398,24 @@ enum TrackpadEdgeRecognizerTests {
         """.utf8))
         suite.expect(mixed.layout == .sides && mixed.trailing == .brightness
                      && mixed.thickness == TrackpadEdgeSettings.thicknessRange.upperBound
-                     && mixed.sensitivity == TrackpadEdgeSettings.sensitivityRange.lowerBound
+                     && mixed.sensitivity(for: .volume) == TrackpadEdgeSettings.sensitivityRange.lowerBound
                      && mixed.reach == 0.5,
                      "an unknown choice resets only itself and numbers stay in range")
+        let fresh = TrackpadEdgeSettings()
+        suite.expect(fresh.sensitivity(for: .brightness) < fresh.sensitivity(for: .volume),
+                     "brightness starts out calmer than volume")
+        var tuned = fresh
+        tuned.setSensitivity(0.5, for: .brightness)
+        tuned.setSensitivity(9, for: .volume)
+        let read = TrackpadEdgeSettings.decode(tuned.encoded())
+        suite.expect(read == tuned && read.sensitivity(for: .brightness) == 0.5
+                     && read.sensitivity(for: .volume) == TrackpadEdgeSettings.sensitivityRange.upperBound
+                     && read.sensitivity(for: .keyboardLight) == fresh.sensitivity(for: .keyboardLight),
+                     "each level keeps a sensitivity of its own")
+        let chosen = TrackpadEdgeSettings.decode(Data(#"{"sensitivity":2}"#.utf8))
+        suite.expect(chosen.sensitivity(for: .brightness) == 2 && chosen.sensitivity(for: .volume) == 2
+                     && TrackpadEdgeSettings.decode(Data(#"{"sensitivity":1.25}"#.utf8)) == fresh,
+                     "a sensitivity chosen before the levels had their own is kept")
         suite.expect(mixed.sections.keys.sorted() == ["topRight"] && mixed.action(for: .topRight).minutes == 180,
                      "an action from a newer version drops alone, and minutes stay in range")
     }
