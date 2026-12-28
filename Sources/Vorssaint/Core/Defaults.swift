@@ -348,6 +348,10 @@ enum DefaultsKey {
     static let keyboardDebounceKeyWindows = "keyboardDebounceKeyWindows" // comma-separated keyCode:ms
     static let panelUtilityCleaning = "panelUtilityCleaning"
     static let cleaningModeKeepScreenVisible = "cleaningModeKeepScreenVisible"
+    static let sharePrivacyEnabled = "sharePrivacyEnabled"
+    static let sharePrivacyAlways = "sharePrivacyAlways" // not only while the screen is shared
+    static let sharePrivacyMirroring = "sharePrivacyMirroring" // the island goes quiet while displays mirror
+    static let sharePrivacyNotice = "sharePrivacyNotice"
     static let panelUtilityURLCleaner = "panelUtilityURLCleaner"
     static let panelUtilityUninstaller = "panelUtilityUninstaller"
     static let uninstallerCommandBarEnabled = "uninstallerCommandBarEnabled"
@@ -1678,6 +1682,10 @@ enum Defaults {
         DefaultsKey.keyboardDebounceKeyWindows: "",
         DefaultsKey.panelUtilityCleaning: true,
         DefaultsKey.cleaningModeKeepScreenVisible: false,
+        DefaultsKey.sharePrivacyEnabled: true,
+        DefaultsKey.sharePrivacyAlways: false,
+        DefaultsKey.sharePrivacyMirroring: true,
+        DefaultsKey.sharePrivacyNotice: true,
         DefaultsKey.panelUtilityURLCleaner: true,
         DefaultsKey.panelUtilityUninstaller: true,
         DefaultsKey.uninstallerCommandBarEnabled: false,

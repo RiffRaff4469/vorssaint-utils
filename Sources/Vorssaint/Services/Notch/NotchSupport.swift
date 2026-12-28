@@ -1908,7 +1908,7 @@ enum NotchSupport {
     }
 
     static func showsInCaptures(in defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: DefaultsKey.notchShowInCaptures) as? Bool ?? true
+        !SharePrivacyState.hidesWindows && defaults.object(forKey: DefaultsKey.notchShowInCaptures) as? Bool ?? true
     }
 
     /// The closed island may cover the menus instead of giving way to them.

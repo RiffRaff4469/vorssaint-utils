@@ -323,6 +323,12 @@ enum NotchMirrorContract {
         suite.expect(notch?.model.shown == true && notch?.host.presented.last?.animated == false
                      && notch?.host.hideAnimations.last == false && notch?.host.reveals.last == false,
                      "a full-screen Space hides and shows the copy at once")
+        SharePrivacyState.quietedDisplays = [1]
+        service.syncMirrors()
+        let quieted = notch?.model.shown == false
+        SharePrivacyState.quietedDisplays = []
+        service.syncMirrors()
+        suite.expect(quieted && notch?.model.shown == true, "a copy leaves a mirrored display and returns after it")
 
         // An app's own full screen eases the copy away and back.
         service.hidesInFullscreen = true

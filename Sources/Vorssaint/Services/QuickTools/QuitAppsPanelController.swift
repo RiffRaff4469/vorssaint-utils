@@ -314,7 +314,7 @@ final class QuitAppsModel: ObservableObject {
 
 /// A non-activating panel that can still take key focus, so the keyboard
 /// reaches it without pulling the front app (the one "except" keeps) backward.
-private final class QuitAppsPanel: NSPanel {
+private final class QuitAppsPanel: OverlayPanel {
     override var canBecomeKey: Bool { true }
 }
 

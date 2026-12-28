@@ -3485,7 +3485,8 @@ final class NotchService: ObservableObject {
         for screen in screens {
             let id = screen.notchDisplayID
             var base: NotchGeometry?
-            if id != displayID || id == mirrorHeldForArrival, !hidesAtRest, !fullscreenDisplays.contains(id) {
+            if id != displayID || id == mirrorHeldForArrival, !hidesAtRest, !fullscreenDisplays.contains(id),
+               !SharePrivacyState.quietedDisplays.contains(id) {
                 var geometry = baseGeometry(for: screen)
                 geometry.compactSideRoom = mirrorSideRoom(on: screen, geometry: geometry)
                 if activity == nil {
@@ -4336,7 +4337,8 @@ final class NotchService: ObservableObject {
         let enabled = UserDefaults.standard.bool(forKey: DefaultsKey.notchHideInFullscreen)
         let bySpace = enabled
             && SpaceWindowBridge.topology()?.isFullscreen(on: displayID, separateSpaces: NSScreen.screensHaveSeparateSpaces) == true
-        let hidden = bySpace || (enabled && NotchAppFullscreen.coveredDisplays().contains(displayID))
+        let hidden = bySpace || SharePrivacyState.quietedDisplays.contains(displayID)
+            || (enabled && NotchAppFullscreen.coveredDisplays().contains(displayID))
         hiddenByFullscreenSpace = bySpace
         guard hidden != hiddenInFullscreen else { return }
         hiddenInFullscreen = hidden
@@ -4359,10 +4361,19 @@ final class NotchService: ObservableObject {
         if AppFeature.brightness.isAvailable { BrightnessService.shared.syncWithPreferences() }
     }
 
+    /// A share began or ended, or a display started or stopped mirroring.
+    func sharePrivacyDidChange() {
+        guard running else { return }
+        panel?.sharingType = NotchSupport.showsInCaptures() ? .readOnly : .none
+        syncMirrors()
+        fullscreenEnvironmentDidChange()
+    }
+
     private func fullscreenEnvironmentDidChange() {
         // Only the opt-in option depends on Spaces and the active app.
         guard running, !suspended,
-              hiddenInFullscreen || UserDefaults.standard.bool(forKey: DefaultsKey.notchHideInFullscreen)
+              hiddenInFullscreen || !SharePrivacyState.quietedDisplays.isEmpty
+                || UserDefaults.standard.bool(forKey: DefaultsKey.notchHideInFullscreen)
         else { return }
         let wasHidden = hiddenInFullscreen
         let wasBySpace = hiddenByFullscreenSpace
