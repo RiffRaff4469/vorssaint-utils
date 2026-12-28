@@ -40,6 +40,14 @@ final class TrackpadEdgeService: ObservableObject {
         var dial: TrackpadLevelDial
     }
 
+    private struct Scrub {
+        let key: UInt
+        let deviceID: UInt64
+        let settings: TrackpadEdgeSettings
+        let timer: DispatchSourceTimer
+        var steps = TrackpadScrub()
+    }
+
     /// Guards everything the framework's and the pointer's threads share.
     private let lock = NSLock()
     private var engines: [UInt: Engine] = [:]
@@ -51,12 +59,15 @@ final class TrackpadEdgeService: ObservableObject {
     private var swallowingClick = false
     private var watched = false
     private var lastWatched = 0.0
+    /// When a scrub last pressed a key, which is not the person typing.
+    private var lastOwnKey = -Double.infinity
     private var tap: CFMachPort?
 
     // Main thread only.
     private var source: CFRunLoopSource?
     private var running = false
     private var session: Session?
+    private var scrub: Scrub?
     private var pointerAnchor: CGPoint?
     private var watchdog: DispatchSourceTimer?
     private var watchers = 0
@@ -177,14 +188,15 @@ final class TrackpadEdgeService: ObservableObject {
         // The keyboard and the pointer only matter while something can start.
         // Asking for them can wait on the window server, which may itself be
         // waiting on the event tap, so it never happens under the lock.
-        let (landing, undecided, ignoresTyping, needsModifier) = lock.withLock {
+        let (landing, undecided, ignoresTyping, needsModifier, ownKey) = lock.withLock {
             (engines[key]?.recognizer.lands(contacts) ?? false, engines[key]?.recognizer.isUndecided ?? false,
-             settings.ignoresTyping, settings.needsModifier)
+             settings.ignoresTyping, settings.needsModifier, lastOwnKey)
         }
         var sinceKey = Double.infinity
         var allowed = true
         if ignoresTyping, landing || undecided {
             sinceKey = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+            if abs(now - sinceKey - ownKey) < 0.03 { sinceKey = .infinity }
         }
         if needsModifier, landing {
             allowed = !CGEventSource.flagsState(.combinedSessionState)
@@ -283,6 +295,24 @@ final class TrackpadEdgeService: ObservableObject {
         case .slideEnded:
             guard session?.key == key else { return }
             endSession()
+        case .scrubBegan:
+            endSession()
+            guard AXIsProcessTrusted() else {
+                lock.withLock { engines[key]?.recognizer.dropSlide() }
+                Permissions.shared.requestAccessibility()
+                return
+            }
+            let timer = DispatchSource.makeTimerSource(queue: .main)
+            timer.schedule(deadline: .now(), repeating: TrackpadScrub.interval)
+            timer.setEventHandler { [weak self] in self?.stepScrub() }
+            scrub = Scrub(key: key, deviceID: deviceID, settings: settings, timer: timer)
+            timer.resume()
+            if settings.holdsPointer { holdPointer(at: anchor) }
+            startWatchdog()
+        case .scrubMoved(let travel):
+            if scrub?.key == key { scrub?.steps.add(travel) }
+        case .scrubEnded:
+            if scrub?.key == key { endSession() }
         case .trackSwipe(let right):
             ticker.thump(settings.haptics, on: deviceID)
             TrackpadEdgeActions.changeTrack(forward: right != settings.trackSwipeReversed)
@@ -295,7 +325,25 @@ final class TrackpadEdgeService: ObservableObject {
         }
     }
 
+    private func stepScrub() {
+        guard var scrub else { return }
+        let step = scrub.steps.step(sensitivity: scrub.settings.scrubSensitivity)
+        self.scrub = scrub
+        guard step != TrackpadScrub.Step() else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        lock.withLock { lastOwnKey = now }
+        guard TrackpadEdgeActions.moveResolve(step) else {
+            lock.withLock { engines[scrub.key]?.recognizer.dropSlide() }
+            endSession()
+            return
+        }
+        // A click for each frame, while they still can be told apart.
+        if abs(step.frames) == 1 { ticker.tick(scrub.settings.haptics, on: scrub.deviceID) }
+    }
+
     private func endSession() {
+        scrub?.timer.cancel()
+        scrub = nil
         watchdog?.cancel()
         watchdog = nil
         session = nil
@@ -309,7 +357,7 @@ final class TrackpadEdgeService: ObservableObject {
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now() + 0.5, repeating: 0.5)
         timer.setEventHandler { [weak self] in
-            guard let self, let key = self.session?.key else { return }
+            guard let self, let key = self.session?.key ?? self.scrub?.key else { return }
             let now = ProcessInfo.processInfo.systemUptime
             let silent = self.lock.withLock { () -> Bool in
                 guard var engine = self.engines[key] else { return true }

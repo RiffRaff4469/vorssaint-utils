@@ -421,6 +421,7 @@ enum SettingsDirectory {
                                         (.trackpadEdges, [FeatureStrings.trackpadEdges(language).title,
                                                           FeatureStrings.trackpadEdges(language).sections,
                                                           FeatureStrings.trackpadEdges(language).apps,
+                                                          FeatureStrings.trackpadEdges(language).scrubResolve,
                                                           FeatureStrings.trackpadEdges(language).haptics]),
                                         (.focusFollowsMouse, [s.focusFollowsMouseName,
                                                               s.focusFollowsMouseDelay,

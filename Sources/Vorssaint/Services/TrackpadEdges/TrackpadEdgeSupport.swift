@@ -162,6 +162,9 @@ struct TrackpadEdgeSettings: Codable, Equatable {
     var sections: [String: TrackpadSectionAction] = [
         TrackpadSection.topRight.rawValue: TrackpadSectionAction(kind: .mute),
     ]
+    /// The top edge moves the playhead while DaVinci Resolve is in front.
+    var scrubsResolve = false
+    var scrubSensitivity = 1.0
     /// By bundle identifier.
     var apps: [String: TrackpadAppRule] = [:]
 
@@ -203,6 +206,9 @@ struct TrackpadEdgeSettings: Codable, Equatable {
         read(.trackSwipe, &trackSwipe)
         read(.trackSwipeReversed, &trackSwipeReversed)
         read(.controlCenterSwipe, &controlCenterSwipe)
+        read(.scrubsResolve, &scrubsResolve)
+        read(.scrubSensitivity, &scrubSensitivity)
+        scrubSensitivity = Self.clamp(scrubSensitivity, to: Self.sensitivityRange, fallback: 1)
         if let saved = Self.actions(in: box, forKey: .sections) { sections = saved }
         if let saved = try? box.decode([String: Lenient<TrackpadAppRule>].self, forKey: .apps) {
             apps = saved.compactMapValues(\.value)
@@ -225,6 +231,8 @@ struct TrackpadEdgeSettings: Codable, Equatable {
     func applied(to app: String?) -> TrackpadEdgeSettings {
         var result = self
         result.apps = [:]
+        // A choice of its own, so it also works with Resolve's other edges off.
+        result.scrubsResolve = scrubsResolve && app.map(TrackpadScrub.resolveApps.contains) == true
         guard let app, let rule = apps[app] else { return result }
         if rule.isOff {
             result.leading = .nothing
@@ -329,6 +337,7 @@ struct TrackpadEdgeMap: Equatable {
     static let topGap = 22.0
     static let trackStripDepth = 9.0
     static let pullStripDepth = 9.0
+    static let scrubStripDepth = 12.0
 
     func area(of slider: TrackpadSlider) -> Area {
         switch settings.layout {
@@ -376,6 +385,10 @@ struct TrackpadEdgeMap: Equatable {
         settings.trackSwipe && y * surface.height <= Self.trackStripDepth
     }
 
+    func inScrubStrip(_ y: Double) -> Bool {
+        settings.scrubsResolve && (1 - y) * surface.height <= Self.scrubStripDepth
+    }
+
     func inPullStrip(_ y: Double) -> Bool {
         settings.controlCenterSwipe && (1 - y) * surface.height <= Self.pullStripDepth
     }
@@ -398,6 +411,10 @@ struct TrackpadEdgeRecognizer {
         case trackSwipe(right: Bool)
         case pulledDown
         case doubleTap(TrackpadSection)
+        case scrubBegan
+        /// Travel in millimetres since the last one, to the right.
+        case scrubMoved(Double)
+        case scrubEnded
     }
 
     enum Timing {
@@ -449,12 +466,13 @@ struct TrackpadEdgeRecognizer {
 
     private struct Meanings {
         var slider: TrackpadSlider?
+        var scrub = false
         var track = false
         var pull = false
         /// One finger at the top, whose partner may still be landing.
         var awaitsPartner = false
         var section: TrackpadSection?
-        var isEmpty: Bool { slider == nil && !track && !pull && !awaitsPartner && section == nil }
+        var isEmpty: Bool { slider == nil && !scrub && !track && !pull && !awaitsPartner && section == nil }
     }
 
     private struct Hand {
@@ -464,13 +482,19 @@ struct TrackpadEdgeRecognizer {
     }
 
     private struct Slide {
-        let slider: TrackpadSlider
+        /// None while it scrubs.
+        let slider: TrackpadSlider?
+        let isVertical: Bool
         var fingers: Set<Int32>
         /// Where the hand last was, by finger, so one leaving never jumps the level.
         var last: [Int32: (x: Double, y: Double)]
         var lostAt: Double?
         var lostX = 0.0
         var lostY = 0.0
+
+        var began: Event { slider.map(Event.slideBegan) ?? .scrubBegan }
+        var ended: Event { slider.map(Event.slideEnded) ?? .scrubEnded }
+        func moved(_ travel: Double) -> Event { slider.map { .slideMoved($0, travel) } ?? .scrubMoved(travel) }
     }
 
     private enum State {
@@ -547,7 +571,7 @@ struct TrackpadEdgeRecognizer {
     /// Drops everything in progress, closing an open slide.
     mutating func reset() -> [Event] {
         var events: [Event] = []
-        if case .sliding(let slide) = state { events = [.slideEnded(slide.slider)] }
+        if case .sliding(let slide) = state { events = [slide.ended] }
         state = .idle
         fingers = [:]
         firstTap = nil
@@ -560,7 +584,7 @@ struct TrackpadEdgeRecognizer {
         guard case .sliding(let slide) = state, let lostAt = slide.lostAt,
               time - lostAt > Timing.regrip else { return [] }
         state = .idle
-        return [.slideEnded(slide.slider)]
+        return [slide.ended]
     }
 
     /// `sinceKey` is the time since the last key press; `allowed` says whether
@@ -644,6 +668,7 @@ struct TrackpadEdgeRecognizer {
         let slider = map.slider(at: first.startX, first.startY)
         if hand.count == 1 {
             result.slider = slider
+            result.scrub = map.inScrubStrip(first.startY)
             result.track = map.inTrackStrip(first.startY)
             result.awaitsPartner = map.inPullStrip(first.startY)
             result.section = map.section(at: first.startX, first.startY)
@@ -680,12 +705,15 @@ struct TrackpadEdgeRecognizer {
         let dy = members.reduce(0) { $0 + ($1.y - $1.startY) } * share * map.surface.height
         let distance = (dx * dx + dy * dy).squareRoot()
 
+        if hand.meanings.scrub, abs(dx) >= Travel.slide, abs(dx) > abs(dy) {
+            return begin(Slide(slider: nil, isVertical: false, fingers: ids, last: positions(of: ids)), travel: dx)
+        }
         if let slider = hand.meanings.slider {
             let along = map.settings.layout == .sides ? dy : dx
             let across = map.settings.layout == .sides ? dx : dy
             if abs(along) >= Travel.slide, abs(along) > abs(across) {
-                state = .sliding(Slide(slider: slider, fingers: ids, last: positions(of: ids)))
-                return [.slideBegan(slider), .slideMoved(slider, along)]
+                return begin(Slide(slider: slider, isVertical: map.settings.layout == .sides, fingers: ids,
+                                   last: positions(of: ids)), travel: along)
             }
         }
         if hand.meanings.track, abs(dx) >= Travel.track, abs(dx) > 2 * abs(dy) {
@@ -704,6 +732,7 @@ struct TrackpadEdgeRecognizer {
             // Past this a slider would have caught it, and the other two only
             // go on while the hand keeps to their direction.
             next.meanings.slider = nil
+            next.meanings.scrub = false
             if abs(dx) <= 2 * abs(dy) { next.meanings.track = false }
             if dy >= 0 || abs(dx) > -dy { next.meanings.pull = false }
         }
@@ -727,6 +756,11 @@ struct TrackpadEdgeRecognizer {
     }
 
     // MARK: - Sliding
+
+    private mutating func begin(_ slide: Slide, travel: Double) -> [Event] {
+        state = .sliding(slide)
+        return [slide.began, slide.moved(travel)]
+    }
 
     private mutating func follow(_ current: Slide, landed: inout [Int32], at time: Double) -> [Event] {
         var slide = current
@@ -752,12 +786,12 @@ struct TrackpadEdgeRecognizer {
         // A palm can land as small as a fingertip and only then spread.
         if held.contains(where: { fingers[$0]?.palm == true }) {
             state = .idle
-            return [.slideEnded(slide.slider)]
+            return [slide.ended]
         }
         var travel = 0.0
         for id in held {
             guard let finger = fingers[id], let last = slide.last[id] else { continue }
-            travel += map.settings.layout == .sides
+            travel += slide.isVertical
                 ? (finger.y - last.y) * map.surface.height
                 : (finger.x - last.x) * map.surface.width
         }
@@ -765,7 +799,7 @@ struct TrackpadEdgeRecognizer {
         slide.fingers = held
         slide.last = positions(of: held)
         state = .sliding(slide)
-        return travel == 0 ? [] : [.slideMoved(slide.slider, travel)]
+        return travel == 0 ? [] : [slide.moved(travel)]
     }
 
     private func regrips(_ slide: Slide, with id: Int32) -> Bool {
@@ -833,6 +867,57 @@ struct TrackpadLevelDial: Equatable {
         level = next
         return Change(level: next, crossedMark: crossed, hitEnd: next <= 0 || next >= 1)
     }
+}
+
+/// Turns travel along the top edge into DaVinci Resolve's own steps: a frame
+/// for each arrow key, a second with Shift. Slow travel counts single frames
+/// and fast travel covers seconds. Resolve redraws for every key, so steps go
+/// out at a pace it can follow and what is left never piles up.
+struct TrackpadScrub: Equatable {
+    static let resolveApps: Set<String> = ["com.blackmagic-design.DaVinciResolve",
+                                           "com.blackmagic-design.DaVinciResolveLite"]
+    static let interval = 1.0 / 30
+    static let framesPerMillimetre = 0.8
+    /// Taken as a second whatever the timeline's rate: a fast hand cannot tell.
+    static let framesInSecond = 24.0
+    /// Millimetres in one interval where the pace starts and stops rising.
+    static let slow = 2.0
+    static let fast = 12.0
+    static let fastGain = 8.0
+    static let mostKeys = 2
+
+    struct Step: Equatable {
+        var seconds = 0
+        var frames = 0
+    }
+
+    private var travel = 0.0
+    private var pending = 0.0
+
+    mutating func add(_ millimetres: Double) {
+        if millimetres.isFinite { travel += millimetres }
+    }
+
+    /// What to send for the interval that just passed. Forward is positive.
+    mutating func step(sensitivity: Double) -> Step {
+        let rise = min(max((abs(travel) - Self.slow) / (Self.fast - Self.slow), 0), 1)
+        let moved = travel * Self.framesPerMillimetre * sensitivity * (1 + rise * (Self.fastGain - 1))
+        travel = 0
+        // Turning back takes effect at once.
+        if moved * pending < 0 { pending = 0 }
+        let most = Self.framesInSecond * 3
+        pending = min(max(pending + moved, -most), most)
+        var step = Step()
+        if abs(pending) >= Self.framesInSecond {
+            step.seconds = Self.keys(pending / Self.framesInSecond)
+        } else {
+            step.frames = Self.keys(pending)
+        }
+        pending -= Double(step.seconds) * Self.framesInSecond + Double(step.frames)
+        return step
+    }
+
+    private static func keys(_ amount: Double) -> Int { min(max(Int(amount), -mostKeys), mostKeys) }
 }
 
 /// Decides which scroll events a slide keeps from the page below it. Swallowing
