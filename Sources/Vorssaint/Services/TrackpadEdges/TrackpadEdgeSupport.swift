@@ -12,8 +12,9 @@ struct TrackpadContact: Equatable {
     /// Firmly down. A contact the sensor still sees but no longer feels is
     /// kept without being followed, since it often comes straight back.
     var pressed = true
-    /// Long axis of the contact ellipse, and how much of the sensor it covers.
+    /// The two axes of the contact ellipse, and how much of the sensor it covers.
     var length: Double = 0
+    var width: Double = 0
     var weight: Double = 0
 }
 
@@ -114,6 +115,26 @@ struct TrackpadSectionAction: Codable, Equatable {
     }
 }
 
+/// What the edges do while one app is in front. Anything left out stays as it
+/// is everywhere else.
+struct TrackpadAppRule: Codable, Equatable {
+    var isOff = false
+    var leading: TrackpadLevel?
+    var trailing: TrackpadLevel?
+    /// A section set to nothing here is quiet in this app only.
+    var sections: [String: TrackpadSectionAction] = [:]
+
+    init(isOff: Bool = false) { self.isOff = isOff }
+
+    init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        isOff = (try? box.decode(Bool.self, forKey: .isOff)) ?? false
+        leading = try? box.decode(TrackpadLevel.self, forKey: .leading)
+        trailing = try? box.decode(TrackpadLevel.self, forKey: .trailing)
+        sections = TrackpadEdgeSettings.actions(in: box, forKey: .sections) ?? [:]
+    }
+}
+
 /// Everything the card can change, saved as one JSON value. Each field is read
 /// on its own, so one unreadable choice never resets the others.
 struct TrackpadEdgeSettings: Codable, Equatable {
@@ -141,6 +162,8 @@ struct TrackpadEdgeSettings: Codable, Equatable {
     var sections: [String: TrackpadSectionAction] = [
         TrackpadSection.topRight.rawValue: TrackpadSectionAction(kind: .mute),
     ]
+    /// By bundle identifier.
+    var apps: [String: TrackpadAppRule] = [:]
 
     static let reaches = [1.0, 0.75, 0.5, 0.25]
     static let thicknessRange = 0.04...0.16
@@ -180,9 +203,9 @@ struct TrackpadEdgeSettings: Codable, Equatable {
         read(.trackSwipe, &trackSwipe)
         read(.trackSwipeReversed, &trackSwipeReversed)
         read(.controlCenterSwipe, &controlCenterSwipe)
-        // One action written by a newer version must not drop its neighbours.
-        if let saved = try? box.decode([String: Lenient<TrackpadSectionAction>].self, forKey: .sections) {
-            sections = saved.compactMapValues(\.value)
+        if let saved = Self.actions(in: box, forKey: .sections) { sections = saved }
+        if let saved = try? box.decode([String: Lenient<TrackpadAppRule>].self, forKey: .apps) {
+            apps = saved.compactMapValues(\.value)
         }
         reach = Self.reaches.min { abs($0 - reach) < abs($1 - reach) } ?? 1
         thickness = Self.clamp(thickness, to: Self.thicknessRange, fallback: 0.08)
@@ -190,6 +213,31 @@ struct TrackpadEdgeSettings: Codable, Equatable {
             guard let saved = sensitivities[level.rawValue] else { continue }
             setSensitivity(saved, for: level)
         }
+    }
+
+    /// One action written by a newer version must not drop its neighbours.
+    fileprivate static func actions<Key: CodingKey>(in box: KeyedDecodingContainer<Key>,
+                                                    forKey key: Key) -> [String: TrackpadSectionAction]? {
+        (try? box.decode([String: Lenient<TrackpadSectionAction>].self, forKey: key))?.compactMapValues(\.value)
+    }
+
+    /// What applies while this app is in front, as plain settings.
+    func applied(to app: String?) -> TrackpadEdgeSettings {
+        var result = self
+        result.apps = [:]
+        guard let app, let rule = apps[app] else { return result }
+        if rule.isOff {
+            result.leading = .nothing
+            result.trailing = .nothing
+            result.sections = [:]
+            result.trackSwipe = false
+            result.controlCenterSwipe = false
+            return result
+        }
+        result.leading = rule.leading ?? leading
+        result.trailing = rule.trailing ?? trailing
+        result.sections.merge(rule.sections) { _, own in own }
+        return result
     }
 
     private enum OldKeys: String, CodingKey { case sensitivity }
@@ -213,23 +261,33 @@ struct TrackpadEdgeSettings: Codable, Equatable {
     /// The form a settings file carries. A command runs with the user's
     /// rights, so its text stays on this Mac and its section waits for one.
     static func withoutCommands(_ data: Data) -> Data {
-        var settings = decode(data)
-        guard settings.sections.values.contains(where: { $0.kind == .command && !$0.payload.isEmpty })
-        else { return data }
-        settings.sections = settings.sections.mapValues {
-            $0.kind == .command ? TrackpadSectionAction(kind: .command) : $0
+        func stripped(_ sections: [String: TrackpadSectionAction]) -> [String: TrackpadSectionAction] {
+            sections.mapValues { $0.kind == .command ? TrackpadSectionAction(kind: .command) : $0 }
         }
-        return settings.encoded() ?? Data()
+        let saved = decode(data)
+        var settings = saved
+        settings.sections = stripped(saved.sections)
+        for (app, rule) in saved.apps { settings.apps[app]?.sections = stripped(rule.sections) }
+        return settings == saved ? data : settings.encoded() ?? Data()
     }
 
     /// Puts this Mac's own commands back where a restored file left them out.
     static func keepingCommands(restored: Data, local: Data?) -> Data {
-        var settings = decode(restored)
-        let mine = decode(local).sections.filter { $0.value.kind == .command }
-        let waiting = settings.sections.filter { $0.value.kind == .command && mine[$0.key] != nil }
-        guard !waiting.isEmpty else { return restored }
-        settings.sections.merge(mine.filter { waiting[$0.key] != nil }) { _, own in own }
-        return settings.encoded() ?? restored
+        func filled(_ sections: [String: TrackpadSectionAction],
+                    from mine: [String: TrackpadSectionAction]) -> [String: TrackpadSectionAction] {
+            sections.reduce(into: sections) { result, entry in
+                guard entry.value.kind == .command, let own = mine[entry.key], own.kind == .command else { return }
+                result[entry.key] = own
+            }
+        }
+        let saved = decode(restored)
+        let mine = decode(local)
+        var settings = saved
+        settings.sections = filled(saved.sections, from: mine.sections)
+        for (app, rule) in saved.apps {
+            settings.apps[app]?.sections = filled(rule.sections, from: mine.apps[app]?.sections ?? [:])
+        }
+        return settings == saved ? restored : settings.encoded() ?? restored
     }
 
     func level(for slider: TrackpadSlider) -> TrackpadLevel {
@@ -367,10 +425,18 @@ struct TrackpadEdgeRecognizer {
     }
 
     /// Measured on one MacBook: fingertips reach 11 and a thumb 12. A resting
-    /// palm passes 20, and the edge of a typing one is usually 14 or more.
+    /// palm passes 20, and the edge of a typing one is usually 14 or more. A
+    /// fast swipe smears a fingertip that long too, but never as wide as a
+    /// palm: no finger here passed 10.5, and Kinara (MIT, 0x1p0), which found
+    /// the smear, measured palms at 15 to 17.
     enum Palm {
         static let length = 14.0
+        static let width = 12.0
         static let weight = 2.4
+        /// Long enough to be a palm even after the contact was seen swiping.
+        static let lengthAfterSwipe = 17.0
+        /// Millimetres between two frames that only a swiping finger covers.
+        static let swipe = 1.5
     }
 
     private struct Finger {
@@ -378,6 +444,7 @@ struct TrackpadEdgeRecognizer {
         let landed: Double
         var lastPressed: Double
         var palm = false
+        var swiped = false
     }
 
     private struct Meanings {
@@ -414,13 +481,26 @@ struct TrackpadEdgeRecognizer {
         case finished(Set<Int32>)
     }
 
-    var map: TrackpadEdgeMap
+    private(set) var map: TrackpadEdgeMap
     private var state = State.idle
     private var fingers: [Int32: Finger] = [:]
     private var firstTap: (section: TrackpadSection, at: Double)?
     private var clicksHeldUntil = -Double.infinity
 
     init(map: TrackpadEdgeMap) { self.map = map }
+
+    /// Settings for the app now in front. A hand already at work keeps the ones
+    /// it landed with; a thumb at rest is not at work.
+    mutating func adopt(_ settings: TrackpadEdgeSettings, at time: Double) {
+        guard map.settings != settings else { return }
+        switch state {
+        case .idle: break
+        case .undecided(let hand) where hand.fingers.allSatisfy({ isResting($0, at: time) }): state = .idle
+        default: return
+        }
+        map.settings = settings
+        firstTap = nil
+    }
 
     var isUndecided: Bool { if case .undecided = state { return true } else { return false } }
 
@@ -494,10 +574,14 @@ struct TrackpadEdgeRecognizer {
         for contact in contacts {
             if var finger = fingers[contact.id] {
                 guard contact.pressed else { continue }
+                let dx = (contact.x - finger.x) * map.surface.width
+                let dy = (contact.y - finger.y) * map.surface.height
+                let swipes = (dx * dx + dy * dy).squareRoot() >= Palm.swipe
+                if swipes { finger.swiped = true }
                 finger.x = contact.x
                 finger.y = contact.y
                 finger.lastPressed = time
-                if Self.isPalm(contact) { finger.palm = true }
+                if Self.isPalm(contact, swipes: swipes, swiped: finger.swiped) { finger.palm = true }
                 fingers[contact.id] = finger
             } else if contact.pressed {
                 fingers[contact.id] = Finger(startX: contact.x, startY: contact.y,
@@ -706,8 +790,9 @@ struct TrackpadEdgeRecognizer {
         return time - finger.landed >= Timing.resting && (dx * dx + dy * dy).squareRoot() <= Travel.tap
     }
 
-    private static func isPalm(_ contact: TrackpadContact) -> Bool {
-        contact.length >= Palm.length || contact.weight >= Palm.weight
+    private static func isPalm(_ contact: TrackpadContact, swipes: Bool = false, swiped: Bool = false) -> Bool {
+        if contact.width >= Palm.width || contact.weight >= Palm.weight { return true }
+        return !swipes && contact.length >= (swiped ? Palm.lengthAfterSwipe : Palm.length)
     }
 }
 

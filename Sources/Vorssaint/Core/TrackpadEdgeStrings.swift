@@ -58,6 +58,10 @@ struct TrackpadEdgeStrings {
     let item: String
     let tryIt: String
     let timerCancelled: String
+    let apps: String
+    let appsCaption: String
+    let appOwn: String
+    let appSame: String
 
     func reachBottom(percent: Int) -> String { String(format: reachBottomFormat, percent) }
 
@@ -153,7 +157,11 @@ extension TrackpadEdgeStrings {
         timer: "Start or cancel a timer",
         item: "App, link, keys or tool…",
         tryIt: "Try it",
-        timerCancelled: "Timer canceled"
+        timerCancelled: "Timer canceled",
+        apps: "Settings by app",
+        appsCaption: "While one of these apps is in front, the edges are off or follow its own choices.",
+        appOwn: "Own choices",
+        appSame: "Same as elsewhere"
     )
 
     static let nl = TrackpadEdgeStrings(
@@ -210,7 +218,11 @@ extension TrackpadEdgeStrings {
         timer: "Start of annuleer een timer",
         item: "App, link, toetsen of hulpmiddel…",
         tryIt: "Probeer",
-        timerCancelled: "Timer geannuleerd"
+        timerCancelled: "Timer geannuleerd",
+        apps: "Instellingen per app",
+        appsCaption: "Zolang een van deze apps vooraan staat, zijn de randen uit of volgen ze eigen keuzes.",
+        appOwn: "Eigen keuzes",
+        appSame: "Zelfde als elders"
     )
 
     static let ptBR = TrackpadEdgeStrings(
@@ -267,7 +279,11 @@ extension TrackpadEdgeStrings {
         timer: "Iniciar ou cancelar um timer",
         item: "App, link, teclas ou ferramenta…",
         tryIt: "Testar",
-        timerCancelled: "Timer cancelado"
+        timerCancelled: "Timer cancelado",
+        apps: "Ajustes por app",
+        appsCaption: "Enquanto um destes apps está em primeiro plano, as bordas ficam desativadas ou seguem escolhas próprias.",
+        appOwn: "Escolhas próprias",
+        appSame: "Igual ao resto"
     )
 
     static let tr = TrackpadEdgeStrings(
@@ -324,7 +340,11 @@ extension TrackpadEdgeStrings {
         timer: "Sayaç başlat veya iptal et",
         item: "Uygulama, bağlantı, tuşlar veya araç…",
         tryIt: "Dene",
-        timerCancelled: "Sayaç iptal edildi"
+        timerCancelled: "Sayaç iptal edildi",
+        apps: "Uygulamaya göre ayarlar",
+        appsCaption: "Bu uygulamalardan biri öndeyken kenarlar kapalıdır veya o uygulamanın kendi seçimlerini kullanır.",
+        appOwn: "Kendi seçimleri",
+        appSame: "Diğer yerlerdeki gibi"
     )
 
     static let ru = TrackpadEdgeStrings(
@@ -381,7 +401,11 @@ extension TrackpadEdgeStrings {
         timer: "Запустить или отменить таймер",
         item: "Приложение, ссылка, клавиши или инструмент…",
         tryIt: "Проверить",
-        timerCancelled: "Таймер отменён"
+        timerCancelled: "Таймер отменён",
+        apps: "Настройки по приложениям",
+        appsCaption: "Пока одно из этих приложений активно, края отключены или работают по его собственным настройкам.",
+        appOwn: "Свои настройки",
+        appSame: "Как везде"
     )
 
     static let es = TrackpadEdgeStrings(
@@ -438,7 +462,11 @@ extension TrackpadEdgeStrings {
         timer: "Iniciar o cancelar un temporizador",
         item: "App, enlace, teclas o herramienta…",
         tryIt: "Probar",
-        timerCancelled: "Temporizador cancelado"
+        timerCancelled: "Temporizador cancelado",
+        apps: "Ajustes por app",
+        appsCaption: "Mientras una de estas apps está en primer plano, los bordes se desactivan o siguen sus propias opciones.",
+        appOwn: "Opciones propias",
+        appSame: "Igual que en el resto"
     )
 
     static let ca = TrackpadEdgeStrings(
@@ -495,7 +523,11 @@ extension TrackpadEdgeStrings {
         timer: "Inicia o cancel·la un temporitzador",
         item: "App, enllaç, tecles o eina…",
         tryIt: "Prova-ho",
-        timerCancelled: "Temporitzador cancel·lat"
+        timerCancelled: "Temporitzador cancel·lat",
+        apps: "Configuració per app",
+        appsCaption: "Mentre una d’aquestes apps és en primer pla, les vores estan desactivades o segueixen les seves pròpies opcions.",
+        appOwn: "Opcions pròpies",
+        appSame: "Igual que a la resta"
     )
 
     static let sk = TrackpadEdgeStrings(
@@ -552,7 +584,11 @@ extension TrackpadEdgeStrings {
         timer: "Spustiť alebo zrušiť časovač",
         item: "Aplikácia, odkaz, klávesy alebo nástroj…",
         tryIt: "Vyskúšať",
-        timerCancelled: "Časovač bol zrušený"
+        timerCancelled: "Časovač bol zrušený",
+        apps: "Nastavenia podľa aplikácie",
+        appsCaption: "Kým je jedna z týchto aplikácií v popredí, okraje sú vypnuté alebo sa riadia jej vlastnými voľbami.",
+        appOwn: "Vlastné voľby",
+        appSame: "Rovnako ako inde"
     )
 
     static let cs = TrackpadEdgeStrings(
@@ -609,7 +645,11 @@ extension TrackpadEdgeStrings {
         timer: "Spustit nebo zrušit časovač",
         item: "Aplikace, odkaz, klávesy nebo nástroj…",
         tryIt: "Vyzkoušet",
-        timerCancelled: "Časovač byl zrušen"
+        timerCancelled: "Časovač byl zrušen",
+        apps: "Nastavení podle aplikace",
+        appsCaption: "Když je některá z těchto aplikací v popředí, okraje jsou vypnuté nebo se řídí jejími vlastními volbami.",
+        appOwn: "Vlastní volby",
+        appSame: "Stejně jako jinde"
     )
 
     static let de = TrackpadEdgeStrings(
@@ -666,7 +706,11 @@ extension TrackpadEdgeStrings {
         timer: "Timer starten oder abbrechen",
         item: "App, Link, Tasten oder Werkzeug …",
         tryIt: "Testen",
-        timerCancelled: "Timer abgebrochen"
+        timerCancelled: "Timer abgebrochen",
+        apps: "Einstellungen pro App",
+        appsCaption: "Solange eine dieser Apps im Vordergrund ist, sind die Ränder aus oder folgen eigenen Einstellungen.",
+        appOwn: "Eigene Einstellungen",
+        appSame: "Wie überall"
     )
 
     static let fr = TrackpadEdgeStrings(
@@ -723,7 +767,11 @@ extension TrackpadEdgeStrings {
         timer: "Démarrer ou annuler un minuteur",
         item: "App, lien, touches ou outil…",
         tryIt: "Essayer",
-        timerCancelled: "Minuteur annulé"
+        timerCancelled: "Minuteur annulé",
+        apps: "Réglages par app",
+        appsCaption: "Quand l’une de ces apps est au premier plan, les bords sont désactivés ou suivent ses propres choix.",
+        appOwn: "Choix propres",
+        appSame: "Comme ailleurs"
     )
 
     static let it = TrackpadEdgeStrings(
@@ -780,7 +828,11 @@ extension TrackpadEdgeStrings {
         timer: "Avvia o annulla un timer",
         item: "App, link, tasti o strumento…",
         tryIt: "Prova",
-        timerCancelled: "Timer annullato"
+        timerCancelled: "Timer annullato",
+        apps: "Impostazioni per app",
+        appsCaption: "Quando una di queste app è in primo piano, i bordi sono disattivati o seguono le sue scelte.",
+        appOwn: "Scelte proprie",
+        appSame: "Come altrove"
     )
 
     static let ja = TrackpadEdgeStrings(
@@ -837,7 +889,11 @@ extension TrackpadEdgeStrings {
         timer: "タイマーを開始/キャンセル",
         item: "App、リンク、キー、ツール…",
         tryIt: "試す",
-        timerCancelled: "タイマーをキャンセルしました"
+        timerCancelled: "タイマーをキャンセルしました",
+        apps: "アプリごとの設定",
+        appsCaption: "これらのアプリが前面にある間は、端の操作がオフになるか、そのアプリ専用の設定に従います。",
+        appOwn: "専用の設定",
+        appSame: "ほかと同じ"
     )
 
     static let ko = TrackpadEdgeStrings(
@@ -894,7 +950,11 @@ extension TrackpadEdgeStrings {
         timer: "타이머 시작 또는 취소",
         item: "앱, 링크, 키 또는 도구…",
         tryIt: "사용해 보기",
-        timerCancelled: "타이머가 취소됨"
+        timerCancelled: "타이머가 취소됨",
+        apps: "앱별 설정",
+        appsCaption: "이 앱 중 하나가 맨 앞에 있는 동안 가장자리가 꺼지거나 해당 앱의 개별 설정을 따릅니다.",
+        appOwn: "개별 설정",
+        appSame: "다른 곳과 동일"
     )
 
     static let zhHans = TrackpadEdgeStrings(
@@ -951,7 +1011,11 @@ extension TrackpadEdgeStrings {
         timer: "开始或取消计时器",
         item: "App、链接、按键或工具…",
         tryIt: "试一试",
-        timerCancelled: "计时器已取消"
+        timerCancelled: "计时器已取消",
+        apps: "按 App 设置",
+        appsCaption: "当其中某个 App 位于最前面时，边缘会关闭或使用该 App 自己的设置。",
+        appOwn: "单独设置",
+        appSame: "与其他地方相同"
     )
 
     static let zhTW = TrackpadEdgeStrings(
@@ -1008,7 +1072,11 @@ extension TrackpadEdgeStrings {
         timer: "開始或取消計時器",
         item: "App、連結、按鍵或工具⋯",
         tryIt: "試試看",
-        timerCancelled: "計時器已取消"
+        timerCancelled: "計時器已取消",
+        apps: "依 App 設定",
+        appsCaption: "當其中一個 App 位於最前方時，邊緣會關閉或使用該 App 自己的設定。",
+        appOwn: "個別設定",
+        appSame: "與其他地方相同"
     )
 
     static let zhHK = TrackpadEdgeStrings(
@@ -1065,7 +1133,11 @@ extension TrackpadEdgeStrings {
         timer: "開始或取消計時器",
         item: "App、連結、按鍵或工具⋯",
         tryIt: "試試看",
-        timerCancelled: "計時器已取消"
+        timerCancelled: "計時器已取消",
+        apps: "按 App 設定",
+        appsCaption: "當其中一個 App 位於最前方時，邊緣會關閉或使用該 App 自己的設定。",
+        appOwn: "個別設定",
+        appSame: "與其他地方相同"
     )
 
     static let uk = TrackpadEdgeStrings(
@@ -1122,6 +1194,10 @@ extension TrackpadEdgeStrings {
         timer: "Запустити або скасувати таймер",
         item: "Програма, посилання, клавіші чи інструмент…",
         tryIt: "Спробувати",
-        timerCancelled: "Таймер скасовано"
+        timerCancelled: "Таймер скасовано",
+        apps: "Налаштування за програмами",
+        appsCaption: "Поки одна з цих програм активна, краї вимкнено або вони працюють за її власними налаштуваннями.",
+        appOwn: "Власні налаштування",
+        appSame: "Як усюди"
     )
 }
