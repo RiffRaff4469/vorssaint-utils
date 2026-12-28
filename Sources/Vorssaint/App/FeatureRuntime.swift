@@ -398,6 +398,10 @@ final class FeatureRuntime: ObservableObject {
             if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
             else { NotchWatchService.shared.stop() }
         },
+        .notchDrop: {
+            if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
+            DropModel.syncWithPreferences()
+        },
         // Leaving folds the wings it rests in, and coming back greets.
         .notchMascot: {
             if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }

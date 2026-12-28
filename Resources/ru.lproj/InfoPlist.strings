@@ -5,7 +5,10 @@
 "NSAudioCaptureUsageDescription" = "Vorssaint использует звук приложений для микшера громкости и музыкальных полосок Dynamic Island. Вы решаете, добавлять ли звук Mac в аудиозапись или запись экрана, передавать ли его по AirPlay и делиться ли записью.";
 
 /* macOS Bluetooth permission prompt. */
-"NSBluetoothAlwaysUsageDescription" = "Vorssaint использует Bluetooth только для чтения заряда подключённых периферийных устройств. Ничего не покидает ваш Mac.";
+"NSBluetoothAlwaysUsageDescription" = "Vorssaint использует Bluetooth для чтения заряда подключённых периферийных устройств, а при работе с Drop — чтобы находить ближайшие ПК и отправлять на них файлы.";
+
+/* macOS local network permission prompt. */
+"NSLocalNetworkUsageDescription" = "Drop находит телефоны и ПК в вашей сети и отправляет выбранные файлы прямо на них. Ничего не проходит через интернет.";
 
 /* macOS Microphone permission prompt. */
 "NSMicrophoneUsageDescription" = "Vorssaint использует микрофон, только если вы включили его для аудиозаписи или записи экрана. Вы решаете, делиться ли записью. При создании временной ссылки видео загружается на сервер вместе со звуком, который вы в нём оставили.";

@@ -4,8 +4,27 @@
 import Darwin
 import Foundation
 
+/// Where files dragged onto the island can go.
+enum NotchFileDropDestination: Equatable {
+    case files, nearby, media
+}
+
 enum NotchFileToolsSupport {
     static let dropSpacing: CGFloat = 12
+
+    /// The chooser's equal columns, left to right. Anywhere outside the ones
+    /// that need aiming at falls back to the first, as a drop on the shelf does.
+    static func dropDestination(at point: CGPoint, among destinations: [NotchFileDropDestination],
+                                in geometry: NotchGeometry, size: CGSize) -> NotchFileDropDestination? {
+        let content = geometry.contentSize(for: size)
+        let count = CGFloat(destinations.count)
+        let width = max(0, (content.width - dropSpacing * (count - 1)) / count)
+        for (index, destination) in destinations.enumerated().dropFirst() {
+            let x = (size.width - content.width) / 2 + CGFloat(index) * (width + dropSpacing)
+            if CGRect(x: x, y: geometry.pageTopInset, width: width, height: content.height).contains(point) { return destination }
+        }
+        return destinations.first
+    }
 
     static func mediaDropArea(in geometry: NotchGeometry, size: CGSize) -> CGRect {
         let content = geometry.contentSize(for: size)

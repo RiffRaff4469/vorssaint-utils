@@ -306,6 +306,7 @@ if (( TEST )); then
         Sources/Vorssaint/Services/Notch/NotchPreferredPlayer.swift
         Sources/Vorssaint/Core/NotchFilesStrings.swift
         Sources/Vorssaint/Core/NotchWatchStrings.swift
+        Sources/Vorssaint/Core/NotchDropStrings.swift
         Sources/Vorssaint/Services/Notch/NotchWatchSupport.swift
         Sources/Vorssaint/Core/NotchMascotStrings.swift
         Sources/Vorssaint/Services/Notch/NotchMascotSupport.swift
@@ -657,6 +658,7 @@ if (( TEST )); then
         ./Tests/UninstallSpacesTests.sh || test_status=1
         ./Tests/FinderExtensionUninstallTests.sh || test_status=1
         ./Tests/DeveloperInstallIsolationTests.sh || test_status=1
+        ./Tests/DropTests.sh || test_status=1
     fi
     discard_test_preferences || test_status=1
     exit $test_status
@@ -775,6 +777,7 @@ for lproj in Resources/FinderNewFileExtension/*.lproj(N); do
 done
 cp -R Resources/FinderNewFileTemplates "$STAGE/Contents/Resources/"
 cp CHANGELOG.md "$STAGE/Contents/Resources/CHANGELOG.md"
+cp Resources/Drop/LICENSE-Veylit.txt "$STAGE/Contents/Resources/LICENSE-Veylit.txt"
 for lproj in Resources/*.lproj(N); do
     cp -R "$lproj" "$STAGE/Contents/Resources/"
 done

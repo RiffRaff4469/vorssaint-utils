@@ -95,6 +95,7 @@ struct NotchEditorStrings {
         case .scratchpad: return scratchpadSummary
         case .agents: return agentsSummary
         case .watch: return watchSummary
+        case .drop: return FeatureStrings.notchDrop(.enUS).summary
         }
     }
 }
