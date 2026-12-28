@@ -261,6 +261,7 @@ enum SettingsDirectory {
         }
 #endif
         let mascot = FeatureStrings.notchMascot(language)
+        let drop = FeatureStrings.notchDrop(language)
         let activities = FeatureStrings.notchActivities(language)
         let lockScreen = FeatureStrings.notchLockScreen(language)
         let hover = state.on(DefaultsKey.notchOpenOnHover)
@@ -287,6 +288,7 @@ enum SettingsDirectory {
             .init([notchCalendar.countdown, notchCalendar.countdownLead, notchCalendar.timeLeft,
                    notchCalendar.joinButton, notchCalendar.joinMeeting, notchCalendar.weekNumbers],
                   feature: .notchCalendar, notch: .module(.calendar)),
+            .init([drop.title, drop.connectWith, drop.setUp], feature: .notchDrop, notch: .module(.drop)),
             .init([FeatureStrings.notchNotifications(language).hideSystemBanner], feature: .notchNotifications, notch: .module(.notifications)),
             .init([activities.soundEnabled, activities.hideTimerCountdown], feature: .notchTimer, notch: .module(.timer)),
             .init([notch.dragReveal], feature: .shelf, notch: .module(.files), when: state.on(DefaultsKey.notchShelf)),

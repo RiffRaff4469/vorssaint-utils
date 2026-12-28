@@ -62,6 +62,8 @@ enum ShelfDropRoutingContract {
         weak var directMediaDropWorkspace: AnyObject?
         var choosingFileDropDestination = false
         var targetsMediaDrop = false
+        var targetsNearbyDrop = false
+        var fileDropDestinations: [NotchFileDropDestination] = []
         var pinned = false
         var geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1440, height: 900), safeAreaTop: 32, cameraWidth: 180)
         var expandedGeometry: NotchGeometry { geometry }
@@ -73,6 +75,21 @@ enum ShelfDropRoutingContract {
         func open(_ module: NotchModule, pinned: Bool = false, takeFocus: Bool = true) {
             opened.append(module)
             if pinned { self.pinned = true }
+        }
+    }
+    /// The model's files and what it was handed.
+    final class DropModel {
+        static var shared = DropModel()
+        var staged: [URL] = []
+        var accepts = true
+        static func files(from pasteboard: NSPasteboard) -> [URL]? {
+            guard let items = pasteboard.pasteboardItems, !items.isEmpty,
+                  items.allSatisfy({ $0.types.contains(.fileURL) }) else { return nil }
+            return pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        }
+        static func stageDropped(_ urls: [URL]) -> Bool {
+            if shared.accepts { shared.staged += urls }
+            return shared.accepts
         }
     }
     class FileToolsState {
@@ -179,7 +196,97 @@ enum ShelfDropRoutingTests {
         Context.UserDefaults.standard.enabled = true
         dropHold(suite, board: board)
         mediaDrops(suite)
+        nearbyDrops(suite)
         fileURLIntake(suite)
+    }
+
+    /// Files dragged onto the island can go to another device instead.
+    private static func nearbyDrops(_ suite: TestSuite) {
+        let board = NSPasteboard.withUniqueName()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("notch-nearby-drop-\(UUID().uuidString)", isDirectory: true)
+        func reset(_ urls: [URL]) -> Context.Notch {
+            Context.AppFeature.shelf.isAvailable = true
+            Context.AppFeature.mediaTools.isAvailable = true
+            Context.UserDefaults.standard.enabled = true
+            Context.NotchSupport.enabled = true
+            Context.NotchSupport.visibleModules = [.files, .drop]
+            Context.ShelfService.shared = Context.ShelfService()
+            Context.NotchFileToolsService.shared = Context.NotchFileToolsService()
+            Context.DropModel.shared = Context.DropModel()
+            board.clearContents()
+            board.writeObjects(urls as [NSURL])
+            let notch = Context.Notch()
+            notch.modules = [.files, .drop]
+            return notch
+        }
+        /// The middle of one of the chooser's columns.
+        func column(_ index: Int, of count: Int, in notch: Context.Notch) -> CGPoint {
+            let content = notch.geometry.contentSize(for: notch.surfaceSize)
+            let width = content.width / CGFloat(count)
+            return CGPoint(x: (notch.surfaceSize.width - content.width) / 2 + width * (CGFloat(index) + 0.5),
+                           y: notch.geometry.pageTopInset + content.height / 2)
+        }
+        defer {
+            board.releaseGlobally()
+            try? FileManager.default.removeItem(at: folder)
+            _ = reset([])
+            Context.NotchSupport.visibleModules = [.files]
+        }
+        do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        catch { suite.expect(false, "nearby drop folder can be created"); return }
+        let note = folder.appendingPathComponent("note.txt"), image = folder.appendingPathComponent("image.png")
+        for url in [note, image] { try? Data([0]).write(to: url) }
+
+        for (url, destinations) in [(note, [NotchFileDropDestination.files, .nearby]), (image, [.files, .nearby, .media])] {
+            for (index, destination) in destinations.enumerated() {
+                let notch = reset([url])
+                notch.beginFileDrop(board)
+                suite.expect(notch.fileDropDestinations == destinations && notch.choosingFileDropDestination && notch.opened == [.files],
+                             "a dragged file offers the shelf, Drop and, for media, the media tools")
+                suite.expect(notch.updateFileDrop(at: column(index, of: destinations.count, in: notch))
+                             && notch.targetsNearbyDrop == (destination == .nearby) && notch.targetsMediaDrop == (destination == .media),
+                             "each column of the chooser aims at its own destination")
+                suite.expect(notch.accept(board), "each destination takes the file")
+                suite.expect(Context.DropModel.shared.staged == (destination == .nearby ? [url] : [])
+                             && Context.ShelfService.shared.ordinaryAccepts == (destination == .files ? 1 : 0)
+                             && Context.NotchFileToolsService.shared.inputs == (destination == .media ? [url] : []),
+                             "a file goes only where it was dropped")
+                suite.expect(notch.opened.last == (destination == .nearby ? .drop : .files) && !notch.heldDrag
+                             && notch.fileDropDestinations.isEmpty && !notch.targetsNearbyDrop && !notch.choosingFileDropDestination,
+                             "the drop opens its page and clears the chooser")
+            }
+        }
+
+        var notch = reset([note])
+        notch.modules = [.drop]
+        notch.beginFileDrop(board)
+        suite.expect(notch.opened == [.drop] && !notch.choosingFileDropDestination && notch.targetsNearbyDrop,
+                     "without the shelf there is nothing to choose")
+        suite.expect(notch.accept(board) && Context.DropModel.shared.staged == [note] && Context.ShelfService.shared.ordinaryAccepts == 0,
+                     "and the file goes straight to Drop")
+
+        notch = reset([])
+        let text = NSPasteboardItem()
+        text.setString("a note", forType: .string)
+        board.writeObjects([text])
+        notch.beginFileDrop(board)
+        suite.expect(notch.fileDropDestinations == [.files] && !notch.choosingFileDropDestination,
+                     "text has no file to send, so only the shelf takes it")
+        notch.modules = [.drop]
+        suite.expect(!notch.canAcceptFileDrop(board), "and without the shelf nothing does")
+
+        notch = reset([note])
+        notch.beginFileDrop(board)
+        _ = notch.updateFileDrop(at: column(1, of: 2, in: notch))
+        notch.modules = [.files]
+        suite.expect(!notch.accept(board) && Context.DropModel.shared.staged.isEmpty && Context.ShelfService.shared.ordinaryAccepts == 0,
+                     "Drop turned off under a held file refuses it rather than shelving it")
+
+        notch = reset([note])
+        Context.DropModel.shared.accepts = false
+        notch.beginFileDrop(board)
+        _ = notch.updateFileDrop(at: column(1, of: 2, in: notch))
+        suite.expect(!notch.accept(board) && notch.heldDrag && notch.opened == [.files], "a refused file is reported as not taken")
     }
 
     private static func fileURLIntake(_ suite: TestSuite) {

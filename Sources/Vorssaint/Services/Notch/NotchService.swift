@@ -142,6 +142,9 @@ final class NotchService: ObservableObject {
     weak var directMediaDropWorkspace: MediaWorkspaceSelection?
     @Published private(set) var choosingFileDropDestination = false
     @Published private(set) var targetsMediaDrop = false
+    /// Where the files in the hand can go, in the order the chooser shows them.
+    @Published private(set) var fileDropDestinations: [NotchFileDropDestination] = []
+    @Published private(set) var targetsNearbyDrop = false
     @Published private(set) var selectedMetric: MetricDetailKind?
     private var menuBarReading: MenuBarMetric?
     @Published private(set) var captureControls: ScreenCaptureSelectionOptions?
@@ -256,7 +259,10 @@ final class NotchService: ObservableObject {
     private var fileInteractionActive = false
     /// A screenshot preview stays when the pointer leaves or another app
     /// activates. It leaves on its own timer or on a click elsewhere.
-    private var keepsWorkingSurface: Bool { keepsSurfaceOnClick || showsCapturePreview }
+    private var keepsWorkingSurface: Bool { keepsSurfaceOnClick || showsCapturePreview || showsDropSteps }
+    /// A code to scan or steps for the other device: the pointer may leave, a
+    /// click elsewhere still closes the page.
+    private var showsDropSteps: Bool { expanded && !showingSections && selected == .drop && DropModel.keepsIslandOpen }
     private var keepsSurfaceOnClick: Bool {
         pinned || trackingMenu || NSApp.modalWindow != nil || panel?.attachedSheet != nil
             || NotchLyricsService.shared.isImporting
@@ -1262,6 +1268,7 @@ final class NotchService: ObservableObject {
 
     func syncWithPreferences() {
         preferenceSyncWork?.cancel(); preferenceSyncWork = nil
+        DropModel.syncWithPreferences()
         guard NotchSupport.isEnabled() else { stop(); return }
         if !running {
             running = true
@@ -1275,7 +1282,7 @@ final class NotchService: ObservableObject {
         // Requested file work can continue while locked, but disabling its
         // feature must still cancel it before presentation resumes.
         NotchFileToolsService.shared.syncWithPreferences()
-        if !NotchFileToolsService.shared.offersMediaDrop { endFileDrop() }
+        if !NotchFileToolsService.shared.offersMediaDrop, !fileDropDestinations.contains(.nearby) { endFileDrop() }
         // Paused while the island is away, the section still stops at once
         // when it is turned off.
         if !NotchAgentSupport.isEnabled() { AgentUsageService.shared.stop() }
@@ -2471,7 +2478,21 @@ final class NotchService: ObservableObject {
         else { DispatchQueue.main.async(execute: action) }
     }
 
+    /// The page's code or help is gone, so the pointer decides again, even one
+    /// that left while the page was being held open.
+    func dropInteractionEnded() { hover(false, afterIslandDrag: true) }
+
     func canAcceptFileDrop(_ pasteboard: NSPasteboard) -> Bool {
+        canShelveFileDrop(pasteboard) || canSendFileDrop(pasteboard)
+    }
+
+    /// Files only: a note or a promised attachment has nothing on disk to send.
+    private func canSendFileDrop(_ pasteboard: NSPasteboard) -> Bool {
+        acceptsUserInteraction && captureControls == nil && modules.contains(.drop)
+            && directMediaDropWorkspace == nil && DropModel.files(from: pasteboard) != nil
+    }
+
+    private func canShelveFileDrop(_ pasteboard: NSPasteboard) -> Bool {
         // Leave file drags to the open media card as they cross the island's
         // edge. The Files page keeps its own Shelf / Optimize destination.
         acceptsUserInteraction && captureControls == nil && modules.contains(.files)
@@ -2482,23 +2503,35 @@ final class NotchService: ObservableObject {
 
     func beginFileDrop(_ pasteboard: NSPasteboard) {
         guard canAcceptFileDrop(pasteboard) else { return }
-        choosingFileDropDestination = NotchFileToolsService.shared.mediaDropContent(for: pasteboard) != nil
+        var destinations: [NotchFileDropDestination] = []
+        if canShelveFileDrop(pasteboard) { destinations.append(.files) }
+        if canSendFileDrop(pasteboard) { destinations.append(.nearby) }
+        if destinations.contains(.files), NotchFileToolsService.shared.mediaDropContent(for: pasteboard) != nil {
+            destinations.append(.media)
+        }
+        fileDropDestinations = destinations
+        choosingFileDropDestination = destinations.count > 1
         targetsMediaDrop = false
-        open(.files, takeFocus: false)
+        targetsNearbyDrop = destinations == [.nearby]
+        open(destinations.contains(.files) ? .files : .drop, takeFocus: false)
     }
 
     @discardableResult
     func updateFileDrop(at point: CGPoint) -> Bool {
-        let targeted = choosingFileDropDestination
-            && NotchFileToolsSupport.mediaDropArea(in: expandedGeometry, size: surfaceSize).contains(point)
-        if targetsMediaDrop != targeted { targetsMediaDrop = targeted }
-        return !targeted || NotchFileToolsService.shared.canAcceptMediaDrop
+        guard choosingFileDropDestination else { return true }
+        let destination = NotchFileToolsSupport.dropDestination(at: point, among: fileDropDestinations,
+                                                                in: expandedGeometry, size: surfaceSize)
+        if targetsMediaDrop != (destination == .media) { targetsMediaDrop = destination == .media }
+        if targetsNearbyDrop != (destination == .nearby) { targetsNearbyDrop = destination == .nearby }
+        return destination != .media || NotchFileToolsService.shared.canAcceptMediaDrop
     }
 
     func endFileDrop() {
         let changed = choosingFileDropDestination
         if changed { choosingFileDropDestination = false }
         if targetsMediaDrop { targetsMediaDrop = false }
+        if targetsNearbyDrop { targetsNearbyDrop = false }
+        if !fileDropDestinations.isEmpty { fileDropDestinations = [] }
         if changed, acceptsUserInteraction { refreshPresentation() }
     }
 
@@ -2510,6 +2543,16 @@ final class NotchService: ObservableObject {
     func accept(_ pasteboard: NSPasteboard) -> Bool {
         defer { endFileDrop() }
         guard canAcceptFileDrop(pasteboard) else { return false }
+        if targetsNearbyDrop {
+            guard canSendFileDrop(pasteboard), let files = DropModel.files(from: pasteboard),
+                  DropModel.stageDropped(files) else { return false }
+            heldDrag = false
+            dragPlaceholder = false
+            open(.drop)
+            return true
+        }
+        // The shelf went away while the file was in the hand.
+        guard canShelveFileDrop(pasteboard) else { return false }
         let optimize = choosingFileDropDestination && targetsMediaDrop
         let accepted = optimize
             ? NotchFileToolsService.shared.openMediaDrop(pasteboard)
@@ -2595,7 +2638,7 @@ final class NotchService: ObservableObject {
              : selectedNotice.event == .accessory ? .system : selectedNotice.event == .systemNotification ? .notifications
              : selectedNotice.event == .clipboard ? .clipboard : selectedNotice.event == .agents ? .agents
              : selectedNotice.event == .track ? .music : selectedNotice.event == .microphone ? .mixer
-             : selectedNotice.event == .watch ? .watch : .controls)
+             : selectedNotice.event == .watch ? .watch : selectedNotice.event == .drop ? .drop : .controls)
         // The notice grows into the page it led to, and stays gone after it closes.
         if expanded, (notice ?? departingNotice)?.clickTarget == selectedNotice.clickTarget { dismissNotice() }
     }
@@ -4289,11 +4332,12 @@ final class NotchService: ObservableObject {
             windowHost?.setHoverHandler { [weak self] in self?.hover($0) }
             panel?.title = FeatureStrings.notch(L10n.shared.language).title
         }
-        if modules.contains(.files), AppFeature.shelf.isAvailable {
+        if (modules.contains(.files) && AppFeature.shelf.isAvailable) || modules.contains(.drop) {
             windowHost?.setFileDropActions(NotchFileDropActions(
                 canAccept: { [weak self] pasteboard in
-                    self?.canAcceptFileDrop(pasteboard) == true && !ShelfService.shared.isInternalDragActive
-                        && ShelfService.shared.canAcceptPasteboard(pasteboard)
+                    guard let self, !ShelfService.shared.isInternalDragActive else { return false }
+                    return self.canSendFileDrop(pasteboard)
+                        || (self.canAcceptFileDrop(pasteboard) && ShelfService.shared.canAcceptPasteboard(pasteboard))
                 },
                 enter: { [weak self] in self?.beginFileDrop($0) },
                 accept: { [weak self] in self?.accept($0) == true },

@@ -2425,6 +2425,8 @@ def main():
           + declaration("Sources/Vorssaint/Services/Notch/NotchFileToolsService.swift", "    func showMedia(")
           + "}\nfinal class Notch: NotchState {\n"
           + declaration(notch, "    func canAcceptFileDrop(")
+          + declaration(notch, "    private func canSendFileDrop(")
+          + declaration(notch, "    private func canShelveFileDrop(")
           + declaration(notch, "    func beginFileDrop(")
           + declaration(notch, "    func updateFileDrop(")
           + declaration(notch, "    func endFileDrop(")

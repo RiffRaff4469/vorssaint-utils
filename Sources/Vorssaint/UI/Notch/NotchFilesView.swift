@@ -22,7 +22,7 @@ struct NotchFilesView: View {
 
     /// Dragging media over the island asks where it goes.
     private var choosesDropDestination: Bool {
-        service.choosingFileDropDestination && AppFeature.mediaTools.isAvailable
+        service.choosingFileDropDestination
     }
 
     private var presentedMediaSession: NotchMediaSession? {
@@ -43,9 +43,15 @@ struct NotchFilesView: View {
             if choosesDropDestination {
                 HStack(spacing: NotchFileToolsSupport.dropSpacing) {
                     dropDestination(FeatureStrings.notch(l10n.language).files, symbol: "tray.and.arrow.down",
-                                    selected: !service.targetsMediaDrop)
-                    dropDestination(text.optimizeMedia, symbol: "wand.and.stars", selected: service.targetsMediaDrop,
-                                    available: archives.canAcceptMediaDrop)
+                                    selected: !service.targetsMediaDrop && !service.targetsNearbyDrop)
+                    if service.fileDropDestinations.contains(.nearby) {
+                        dropDestination(FeatureStrings.notchDrop(l10n.language).dropTarget, symbol: NotchModule.drop.symbol,
+                                        selected: service.targetsNearbyDrop)
+                    }
+                    if service.fileDropDestinations.contains(.media) {
+                        dropDestination(text.optimizeMedia, symbol: "wand.and.stars", selected: service.targetsMediaDrop,
+                                        available: archives.canAcceptMediaDrop)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let session = presentedMediaSession {
@@ -210,6 +216,15 @@ struct NotchFilesView: View {
                 }
                 .disabled(!shelf.hasFilesForActions || !archives.canAcceptMediaDrop)
                 .popover(isPresented: $showingActions) { fileActions.padding(14).frame(width: 270) }
+            }
+            if service.modules.contains(.drop) {
+                NotchIconButton(symbol: NotchModule.drop.symbol, title: FeatureStrings.notchDrop(l10n.language).sendAction) {
+                    guard let origin = shareAnchor.origin else { return }
+                    shelf.resolveActionFiles(.shareSheet, from: origin) { urls in
+                        if DropModel.shared.stage(urls) { service.open(.drop, takeFocus: nil) }
+                    }
+                }
+                .disabled(!shelf.hasFilesForActions)
             }
             NotchIconButton(symbol: "square.and.arrow.up", title: l10n.s.shelfActionShare) {
                 guard let origin = shareAnchor.origin else { return }

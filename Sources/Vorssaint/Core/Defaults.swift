@@ -950,6 +950,14 @@ enum DefaultsKey {
     static let notchWatchEnabled = "notchWatchEnabled"
     static let notchWatchSound = "notchWatchSound"
     static let notchWatchCondition = "notchWatchCondition"
+    // Drop: files sent to phones and PCs nearby.
+    static let notchDropEnabled = "notchDropEnabled"
+    static let notchDropNotices = "notchDropNotices"
+    static let notchDropLink = "notchDropLink"
+    static let notchDropPairedPCs = "notchDropPairedPCs"
+    static let notchDropKnownOnly = "notchDropKnownOnly"
+    static let notchDropPreference = "notchDropPreference"
+    static let notchDropGuideSystem = "notchDropGuideSystem"
     static let notchCalendarEnabled = "notchCalendarEnabled"
     static let notchCalendarCountdown = "notchCalendarCountdown"
     static let notchCalendarCountdownLead = "notchCalendarCountdownLead" // minutes before a start, chosen events included
@@ -1614,6 +1622,13 @@ enum Defaults {
         DefaultsKey.notchWatchEnabled: true,
         DefaultsKey.notchWatchSound: true,
         DefaultsKey.notchWatchCondition: NotchWatchCondition.changes.rawValue,
+        DefaultsKey.notchDropEnabled: true,
+        DefaultsKey.notchDropNotices: true,
+        DefaultsKey.notchDropLink: true,
+        DefaultsKey.notchDropPairedPCs: true,
+        DefaultsKey.notchDropKnownOnly: false,
+        DefaultsKey.notchDropPreference: "automatic",
+        DefaultsKey.notchDropGuideSystem: 11,
         DefaultsKey.notchEnabled: false,
         DefaultsKey.notchDisplay: NotchDisplay.automatic.rawValue,
         DefaultsKey.notchSilhouette: NotchSilhouette.capsule.rawValue,
